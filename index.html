@@ -165,14 +165,22 @@ const near=(t,as)=>{const w=new Set(norm(t).split(' '));const f=x=>{const y=norm
 let utter=null,talkT=0;
 try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
 try{speechSynthesis.getVoices()}catch{}
+// 휴대폰에 들어 있는 영어 목소리만(인터넷이 필요한 목소리와 장난 목소리는 제외)
+const ODD=/^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good News|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Fred|Junior|Kathy|Ralph|Deranged|Hysterical|Pipe Organ)\b/i;
+const PLACE={US:'미국',GB:'영국',AU:'호주',IE:'아일랜드',IN:'인도',ZA:'남아프리카',CA:'캐나다',NZ:'뉴질랜드',SCOTLAND:'스코틀랜드'};
+const place=v=>PLACE[(v.lang.split(/[-_]/).pop()||'').toUpperCase()]||'영어';
+const voices=()=>{try{const seen=new Set(),o=['미국','영국','호주'];return speechSynthesis.getVoices().filter(v=>/^en([-_]|$)/i.test(v.lang)&&v.localService!==false&&!ODD.test(v.name)&&!seen.has(v.voiceURI)&&seen.add(v.voiceURI)).sort((a,b)=>{const f=v=>{const i=o.indexOf(place(v));return i<0?9:i};return f(a)-f(b)||a.name.localeCompare(b.name)})}catch{return[]}};
+const pickVoice=()=>{const V=voices(),us=V.filter(v=>place(v)==='미국');return V.find(v=>v.voiceURI===G.voice)||us.find(v=>/Samantha|Ava|Allison|Google/i.test(v.name))||us[0]||V[0]};
+const voiceBox=()=>{const V=voices();return`<h2>발음 목소리</h2>${V.length?`<label>목소리<select id="voice"><option value="">자동으로 고르기</option>${V.map(v=>`<option value="${esc(v.voiceURI)}" ${v.voiceURI===G.voice?'selected':''}>${esc(v.name.replace(/\s*\(.*\)$/,''))} · ${place(v)}${/enhanced|premium/i.test(v.name+v.voiceURI)?' · 고음질':''}</option>`).join('')}</select></label>`:'<p class="s">이 휴대폰에서 고를 수 있는 영어 목소리를 찾지 못했어요. 앱을 닫았다가 다시 열어 보세요.</p>'}<label>빠르기<select id="rate">${[[.6,'아주 천천히'],[.75,'천천히'],[.9,'보통'],[1.05,'빠르게']].map(([k,n])=>`<option value="${k}" ${k===(G.rate||.9)?'selected':''}>${n}</option>`).join('')}</select></label><button class="lite" data-say="Hello! Let's study English together.">들어 보기</button>`};
+try{speechSynthesis.addEventListener?.('voiceschanged',()=>{if(tab==='today'&&S?.wl&&document.activeElement?.tagName!=='SELECT')draw()})}catch{}
 const hint=t=>{document.getElementById('snd')?.remove();if(!t)return;const d=document.createElement('p');d.id='snd';d.setAttribute('role','status');d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),7000)};
 const talk=t=>{
   const no='소리가 나지 않으면 무음 모드를 끄고 음량을 올려 주세요.';
   if(!('speechSynthesis'in window))return hint('이 휴대폰에서는 발음 듣기를 쓸 수 없어요.');
   const sy=speechSynthesis,text=t.replace(/(^|\s)[-~]\S*/g,'').replace(/one's /g,'my ').trim(),busy=sy.speaking||sy.pending;
   const say=()=>{
-    const u=utter=new SpeechSynthesisUtterance(text),V=sy.getVoices().filter(v=>/^en[-_]/i.test(v.lang)),v=V.find(x=>/^en[-_]US/i.test(x.lang)&&x.localService&&/Samantha|Ava|Allison|Google|English/i.test(x.name))||V.find(x=>/^en[-_]US/i.test(x.lang)&&x.localService)||V.find(x=>x.localService);
-    if(v)u.voice=v;u.lang='en-US';u.rate=.9;u.volume=1;let on=false;
+    const u=utter=new SpeechSynthesisUtterance(text),v=pickVoice();
+    if(v)u.voice=v;u.lang=v?.lang?.replace('_','-')||'en-US';u.rate=G.rate||.9;u.volume=1;let on=false;
     u.onstart=()=>{on=true;clearTimeout(talkT);hint('')};
     u.onerror=e=>{if(e.error!=='canceled'&&e.error!=='interrupted'){clearTimeout(talkT);hint('발음을 재생하지 못했어요. '+no)}};
     clearTimeout(talkT);talkT=setTimeout(()=>{if(!on)hint(no)},2500);
@@ -198,7 +206,7 @@ function today(){
   const u=nextW(),g=nextG(),n=Object.keys(S.wrong).length,fin=S.days[day()],r=S.run?.day&&S.run.i>0,left=L.words[S.wl].filter(x=>!S.wd[x.id]).length,up=WL[WL.findIndex(x=>x[0]===S.wl)+1];
   return head(name,(u||g?`<div class="big">${S.n+1}<span style="font-size:.4em">일차</span></div><p>${fin?'오늘 공부를 마쳤어요. 다음 ':'오늘의 '}${g?`문법은 <b class="hl">${esc(g.title)}</b>`:'수업은 단어예요'}</p><button class="go" data-do="start">${r?'이어서 하기':fin?'다음 수업 미리 하기':'시작하기'}</button>`:`<div class="big">완료!</div><p>이 수준의 수업을 모두 마쳤어요.${up?' 수준 테스트로 다음 단계에 도전해 보세요.':' Wi-Fi에서 주고받기로 새 수업을 받아 주세요.'}</p>`))
   +`<main>${fbView()}<h2>내 수준</h2>${row('단어',wn(S.wl))}${row('문법',gn(S.gl))}<button class="lite" data-do="test">${S.test?'수준 테스트 이어서 하기':'수준 테스트'}</button>${!u&&g?'<p class="s">이 수준의 단어를 모두 배웠어요. 수준 테스트로 다음 단계에 도전해 보세요.</p>':''}
-  <h2>내 기록</h2>${row('마친 수업',S.n+'일')}${row('연속 학습',streak(S)+'일')}${row('남은 단어 수업',left+'일치')}${row('다시 볼 문제',n+'개')}${n?'<button class="lite" data-do="review">틀린 문제만 복습하기</button>':''}${old()}${upd()}</main>`+nav();
+  <h2>내 기록</h2>${row('마친 수업',S.n+'일')}${row('연속 학습',streak(S)+'일')}${row('남은 단어 수업',left+'일치')}${row('다시 볼 문제',n+'개')}${n?'<button class="lite" data-do="review">틀린 문제만 복습하기</button>':''}${voiceBox()}${old()}${upd()}</main>`+nav();
 }
 const old=()=>{const o=load(OLD,null);return o&&!G.imported&&(Object.keys(o.done||{}).length||o.notes?.length)?'<h2>예전 기록</h2><p class="s">사람을 나누기 전에 공부한 기록이 있어요. 내 기록이면 가져오세요.</p><button class="lite" data-do="import">내 기록으로 가져오기</button>':''};
 function words(){
@@ -274,6 +282,7 @@ app.addEventListener('submit',e=>{e.preventDefault();
     G.users[id]=person(n,pick[Math.random()*pick.length|0]);G.cur=id;S=G.users[id];adding=false;save();return startTest()}
   if(e.target.id==='kf'){const k=document.getElementById('key').value.trim();if(!k)return;G.key=k;save();draw();document.getElementById('saved').textContent='연결 키를 저장했어요.';return}
 });
+app.addEventListener('change',e=>{const k=e.target.id;if(k==='voice')G.voice=e.target.value;else if(k==='rate')G.rate=+e.target.value;else return;save();talk("Hello! Let's study English together.")});
 app.addEventListener('input',e=>{if(e.target.id==='wr'&&S?.run){S.run.txt=e.target.value;save()}});
 addEventListener('visibilitychange',()=>{if(!document.hidden)autoSync()});addEventListener('online',autoSync);navigator.connection?.addEventListener?.('change',autoSync);
 (async()=>{
