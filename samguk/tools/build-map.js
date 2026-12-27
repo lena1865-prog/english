@@ -3,13 +3,13 @@
 // 실행: NODE_PATH=<설치폴더>/node_modules node build-map.js <강 geojson> > ../map.js
 const fs=require('fs'),topo=require('topojson-client'),{Delaunay}=require('d3-delaunay'),pc=require('polygon-clipping');
 const D=require('../data.js'),W=1400,H=1000;
-const w=topo.feature(require('world-atlas/land-50m.json'),'land'), polys=w.features?w.features.flatMap(f=>f.geometry.type=='Polygon'?[f.geometry.coordinates]:f.geometry.coordinates):w.geometry.coordinates;
+const w=topo.feature(require('world-atlas/land-10m.json'),'land'), polys=w.features?w.features.flatMap(f=>f.geometry.type=='Polygon'?[f.geometry.coordinates]:f.geometry.coordinates):w.geometry.coordinates;
 const box=[[[40,5],[170,5],[170,75],[40,75],[40,5]]];
 const lon0=126.2,lat0=36.9,R=26,d=2.3,cx=770,cy=530,K=27;
 const P=([a,b])=>{const x=(a-lon0)*.8,y=(lat0-b),r=Math.hypot(x,y)/R,k=r?((d+1)*r/(d*r+1))/r:d+1;return[cx+x*k*K,cy+y*k*K]};
 const dens=r=>r.flatMap((p,i)=>{const q=r[i+1];if(!q)return[p];const n=Math.ceil(Math.hypot(q[0]-p[0],q[1]-p[1])/.7);return Array.from({length:n},(_,j)=>[p[0]+(q[0]-p[0])*j/n,p[1]+(q[1]-p[1])*j/n])});
 const area=r=>Math.abs(r.reduce((s,p,i)=>{const q=r[(i+1)%r.length];return s+p[0]*q[1]-q[0]*p[1]},0)/2);
-const simp=r=>{const o=[r[0]];for(const p of r)if(Math.hypot(p[0]-o.at(-1)[0],p[1]-o.at(-1)[1])>2.2)o.push(p);return o};
+const simp=r=>{const o=[r[0]];for(const p of r)if(Math.hypot(p[0]-o.at(-1)[0],p[1]-o.at(-1)[1])>1.1)o.push(p);return o};
 const near=polys.filter(p=>p[0].some(([a,b])=>a>40&&a<170&&b>5&&b<75));
 const frame=[[[-10,-10],[W+10,-10],[W+10,H+10],[-10,H+10],[-10,-10]]];
 let land=pc.intersection(near,box).map(p=>p.map(r=>simp(dens(r).map(P)))).map(p=>p.filter((r,i)=>r.length>4&&(area(r)>(i?60:14)))).filter(p=>p.length);
