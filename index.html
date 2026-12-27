@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
 <title>매일 영어</title>
-<meta name="claude:search" content="가족 세 명이 이름을 골라 쓰는 매일 영어 학습 앱. 수준 테스트로 초4부터 고3까지 단어와 문법 수준을 정하고, 단어 카드, 객관식 퀴즈, 문법 문제, 영작을 하루 한 과씩 한다. 관리자 메뉴에서 수준을 바꾼다. 휴대폰용 화면.">
+<meta name="claude:search" content="가족 세 명이 이름을 골라 쓰는 매일 영어 학습 앱. 수준 테스트로 초4부터 고3까지 단어와 문법 수준을 정하고, 단어 카드, 객관식 퀴즈, 문법 문제, 영작을 하루 한 과씩 한다. 수준과 사람은 따로 있는 관리자용 앱에서 바꾼다. 휴대폰용 화면.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="매일 영어"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -40,7 +40,7 @@ textarea{width:100%;font:inherit;color:inherit;background:var(--bg);border:2px s
 .ask{font-size:26px;font-weight:800;line-height:1.3;margin:16px 0 4px}
 .person{display:flex;justify-content:space-between;align-items:center;gap:14px;width:100%;color:#fff;border-radius:18px;padding:22px 20px;margin:12px 0;text-align:left}.person b{font-size:28px}.person span{text-align:right;font-size:15px}
 .hd{display:flex;justify-content:space-between;align-items:center}.hd button{font-size:15px;font-weight:400;border:1px solid #ffffff80;border-radius:10px;padding:0 12px}
-label{font-size:15px;color:var(--sub);margin-top:12px}select,input{display:block;width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:10px;min-height:48px;margin-top:4px}#pin{font-size:32px;letter-spacing:.4em;text-align:center}select:focus-visible,input:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+label{font-size:15px;color:var(--sub);margin-top:12px}select,input{display:block;width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:10px;min-height:48px;margin-top:4px}select:focus-visible,input:focus-visible{outline:3px solid var(--link);outline-offset:2px}
 </style></head><body>
 <div id="app"></div>
 <script>
@@ -51,8 +51,8 @@ const WL=[['e4','초등 4학년'],['m1','중학교 1학년'],['m3','중학교 3�
 const wn=k=>WL.find(x=>x[0]===k)?.[1]||'아직 없음',gn=k=>GL.find(x=>x[0]===k)?.[1]||'아직 없음';
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch{return d}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
 const person=(name,color)=>({name,color,wl:'',gl:'',wd:{},gd:{},days:{},n:0,wrong:{},notes:[],run:null,test:null});
-const G=Object.assign({users:{gongju:person('공주','#b0246f'),solsol:person('솔솔','#2036c9'),pine:person('솔방울','#1d6847')},cur:'',pin:'',auto:true,checked:'',sent:'',key:'',dev:'',msg:''},load(KEY,{}));
-let L=load(LK,null),tab=G.users[G.cur]?'today':'who',S=G.users[G.cur]||null,pin=null;
+const G=Object.assign({users:{gongju:person('공주','#b0246f'),solsol:person('솔솔','#2036c9'),pine:person('솔방울','#1d6847')},cur:'',auto:true,checked:'',sent:'',key:'',dev:'',msg:''},load(KEY,{}));
+let L=load(LK,null),tab=G.users[G.cur]?'today':'who',S=G.users[G.cur]||null;
 const save=()=>put(KEY,G);if(!G.dev)G.dev=Math.random().toString(36).slice(2,8);G.msg='';
 const day=(d=new Date())=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -68,7 +68,7 @@ const go=t=>{tab=t;draw();scrollTo(0,0)};
 // 주고받기는 Wi-Fi에서만. 아이폰은 연결 종류를 알려 주지 않아(null) 사람이 확인하고 눌러야 합니다.
 const wifi=()=>{const t=navigator.connection?.type;return t==='wifi'||t==='ethernet'?true:t==='cellular'?false:null};
 const REPO='https://api.github.com/repos/lena1865-prog/english-log/contents/';
-let busy=false,ask=false,del='';
+let busy=false,ask=false;
 const b64=t=>{let o='';for(const c of new TextEncoder().encode(t))o+=String.fromCharCode(c);return btoa(o)};
 const gh=(path,o={})=>fetch(REPO+path,{cache:'no-store',...o,headers:{Authorization:'Bearer '+G.key,Accept:o.raw?'application/vnd.github.raw+json':'application/vnd.github+json'}});
 const fail=r=>{throw new Error(r.status===401||r.status===403||r.status===404?'key':'net')};
@@ -82,7 +82,7 @@ async function getLessons(){
   return add;
 }
 async function send(id,u){
-  const path=`data/${id}-${G.dev}.json`,rec={name:u.name,device:G.dev,sentAt:new Date().toISOString(),wordLevel:u.wl,grammarLevel:u.gl,lessonsDone:u.n,wordUnits:u.wd,grammarUnits:u.gd,studyDays:Object.keys(u.days),wrongNow:Object.keys(u.wrong),history:u.hist||[],tests:u.tests||[],notes:u.notes};
+  const path=`data/${id}-${G.dev}.json`,rec={name:u.name,device:G.dev,sentAt:new Date().toISOString(),wordLevel:u.wl,grammarLevel:u.gl,lvRev:u.lvRev||0,lessonsDone:u.n,wordUnits:u.wd,grammarUnits:u.gd,studyDays:Object.keys(u.days),wrongNow:Object.keys(u.wrong),history:u.hist||[],tests:u.tests||[],notes:u.notes};
   for(let k=0;k<2;k++){
     const g=await gh(path);if(!g.ok&&g.status!==404)fail(g);
     const sha=g.ok?(await g.json()).sha:undefined,w=await gh(path,{method:'PUT',body:JSON.stringify({message:'study record',content:b64(JSON.stringify(rec,null,1)),sha})});
@@ -94,14 +94,29 @@ async function receive(id,u){
   const r=await gh(`feedback/${id}.json`,{raw:true});if(r.status===404)return false;if(!r.ok)fail(r);
   const f=await r.json(),n=f.date!==u.fb?.date;u.fb=f;return n;
 }
+// 관리자용 앱에서 정한 사람과 수준을 적용합니다.
+async function settings(){
+  const r=await gh('settings.json',{raw:true});if(r.status===404)return false;if(!r.ok)fail(r);
+  const P=(await r.json()).people||{};let ch=false;
+  for(const[id,p]of Object.entries(P)){
+    if(!/^[a-z0-9-]+$/.test(id))continue;
+    if(p.removed){if(G.users[id]){delete G.users[id];if(G.cur===id){G.cur='';S=null;tab='who'}ch=true}continue}
+    if(!G.users[id]){G.users[id]=person(p.name,p.color);ch=true}
+    const u=G.users[id];if(p.name&&u.name!==p.name){u.name=p.name;ch=true}
+    if((p.lvRev||0)>(u.lvRev||0)){if(WL.some(x=>x[0]===p.wl)&&GL.some(x=>x[0]===p.gl)){if(u.run?.day&&(u.wl!==p.wl||u.gl!==p.gl)&&tab==='study'&&S===u)continue;setLevel(u,p.wl,p.gl)}u.lvRev=p.lvRev;touch(u);ch=true}
+  }
+  return ch;
+}
+async function sendAll(){let n=0;for(const[id,u]of Object.entries(G.users)){if(!u.wl&&!u.n&&!u.notes.length)continue;const v=u.rev||0;if(u.sentRev!==v){await send(id,u);u.sentRev=v;n++}}return n}
 async function sync(){
   if(busy||!L)return;busy=true;ask=false;G.msg='주고받는 중…';redraw();const m=[];
   try{const n=await getLessons();G.checked=day();m.push(n?'새 수업 '+n+'개를 받았어요.':'수업은 최신이에요.')}catch{m.push('수업을 받지 못했어요.')}
   if(G.key)try{
-    let sent=0,got=0;
-    for(const[id,u]of Object.entries(G.users)){if(!u.wl&&!u.n&&!u.notes.length)continue;const v=u.rev||0;if(u.sentRev!==v){await send(id,u);u.sentRev=v;sent++}if(await receive(id,u))got++}
+    let sent=await sendAll(),got=0;const ch=await settings();if(ch)await sendAll();
+    for(const[id,u]of Object.entries(G.users))if((u.wl||u.n||u.notes.length)&&await receive(id,u))got++;
+    if(ch)m.push('부모님이 바꾼 설정을 적용했어요.');
     G.sent=day();m.push(sent?'기록을 보냈어요.':'새로 보낼 기록이 없어요.');if(got)m.push('Claude의 새 점검이 도착했어요.');
-  }catch(e){m.push(e.message==='key'?'연결 키가 맞지 않아 기록을 보내지 못했어요. 관리자 메뉴에서 확인해 주세요.':'기록을 보내지 못했어요. 휴대폰에는 그대로 있어요.')}
+  }catch(e){m.push(e.message==='key'?'연결 키가 맞지 않아 기록을 보내지 못했어요. 연결 설정에서 확인해 주세요.':'기록을 보내지 못했어요. 휴대폰에는 그대로 있어요.')}
   busy=false;G.msg=m.join(' ');save();redraw();
 }
 const redraw=()=>{if(tab==='today'||tab==='who')draw()};
@@ -141,19 +156,17 @@ function testPick(v){
   save();draw();scrollTo(0,0);
 }
 function setLevel(u,w,g){touch(u);if(u.wl!==w||u.gl!==g){u.wl=w;u.gl=g;if(u.run?.day)u.run=null}save()}
-// 관리자 비밀번호
-function askPin(why,then,back){pin={why,then,back,set:!G.pin,err:''};go('pin')}
 const norm=s=>s.toLowerCase().replace(/[’‘`]/g,"'").replace(/\bcan't\b/g,'can not').replace(/\bcannot\b/g,'can not').replace(/\bwon't\b/g,'will not').replace(/n't\b/g,' not').replace(/'m\b/g,' am').replace(/'re\b/g,' are').replace(/'ve\b/g,' have').replace(/'ll\b/g,' will').replace(/'d had\b/g,' had had').replace(/'d\b/g,' would').replace(/\b(it|he|she|that)'s (been|worked|lived)\b/g,'$1 has $2').replace(/\b(it|he|she|that)'s\b/g,'$1 is').replace(/[^a-z0-9' ]/g,' ').replace(/\s+/g,' ').trim();
 const near=(t,as)=>{const w=new Set(norm(t).split(' '));const f=x=>{const y=norm(x).split(' ');return y.filter(z=>w.has(z)).length/y.length};return[...as].sort((a,b)=>f(b)-f(a))[0]};
 const talk=t=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t.replace(/[-~]\w*|one's /g,m=>m==="one's "?'my ':''));u.lang='en-US';u.rate=.9;speechSynthesis.speak(u)}catch{}};
-const head=(h,x='')=>`<header class="top" style="background:${S&&tab!=='who'&&tab!=='admin'&&tab!=='pin'?esc(S.color):'#2036c9'}"><div><h1>${h}</h1>${x}</div></header>`;
+const head=(h,x='')=>`<header class="top" style="background:${S&&tab!=='who'&&tab!=='link'?esc(S.color):'#2036c9'}"><div><h1>${h}</h1>${x}</div></header>`;
 const nav=()=>`<nav class="nav">${[['today','오늘'],['words','단어장'],['notes','영작 노트']].map(([k,n])=>`<button data-tab="${k}" ${tab===k?'aria-current="page"':''}>${n}</button>`).join('')}</nav>`;
 const row=(a,b)=>`<div class="row"><span>${a}</span><b>${b}</b></div>`;
 const upd=()=>{const w=wifi();return`<h2>Wi-Fi에서 주고받기</h2><p class="s">새 수업 받은 날: ${esc(G.checked||'아직 없음')}<br>기록 보낸 날: ${esc(G.key?G.sent||'아직 없음':'연결 키를 넣으면 보낼 수 있어요')}${pending()?'<br><b>아직 보내지 않은 기록이 있어요.</b>':''}</p>${G.msg?`<p role="status">${esc(G.msg)}</p>`:''}${ask?'<div class="ex"><p><b>지금 Wi-Fi에 연결되어 있나요?</b></p><p class="s">휴대폰 위쪽에 부채꼴 Wi-Fi 표시가 있는지 확인하세요.</p><button class="go b" data-do="syncyes">네, 주고받기</button><button class="lite" data-do="syncno">아니요, 나중에</button></div>':`<button class="lite" data-do="sync" ${busy?'disabled':''}>지금 주고받기</button>`}${w===null?'<p class="s">이 휴대폰은 Wi-Fi인지 앱이 알 수 없어, 자동으로는 주고받지 않아요.</p>':`<button class="lite" data-do="auto" aria-pressed="${G.auto}">Wi-Fi에서 자동으로 주고받기: ${G.auto?'켜짐':'꺼짐'}</button>`}`};
 const fbView=()=>{const f=S.fb;if(!f?.message)return'';const diff=(f.wordLevel&&WL.some(x=>x[0]===f.wordLevel)&&f.wordLevel!==S.wl)||(f.grammarLevel&&GL.some(x=>x[0]===f.grammarLevel)&&f.grammarLevel!==S.gl);
-  return`<h2>Claude의 점검 <span class="s">${esc(f.date)}</span></h2><div class="ex"><p>${esc(f.message)}</p></div>${(Array.isArray(f.fixes)?f.fixes:[]).map(x=>`<div class="ex"><p class="s">내가 쓴 문장</p><p>${esc(x.en)}</p><p class="s">고친 문장</p><p><b>${esc(x.fixed)}</b></p><p class="s">${esc(x.why)}</p></div>`).join('')}${diff?`<p>추천 수준: 단어 ${wn(f.wordLevel||S.wl)}, 문법 ${gn(f.grammarLevel||S.gl)}</p><button class="lite" data-do="fblevel">추천 수준으로 바꾸기</button>`:''}`};
+  return`<h2>Claude의 점검 <span class="s">${esc(f.date)}</span></h2><div class="ex"><p>${esc(f.message)}</p></div>${(Array.isArray(f.fixes)?f.fixes:[]).map(x=>`<div class="ex"><p class="s">내가 쓴 문장</p><p>${esc(x.en)}</p><p class="s">고친 문장</p><p><b>${esc(x.fixed)}</b></p><p class="s">${esc(x.why)}</p></div>`).join('')}${diff?`<p>추천 수준: 단어 ${wn(f.wordLevel||S.wl)}, 문법 ${gn(f.grammarLevel||S.gl)}</p><p class="s">부모님이 관리자용 앱에서 바꿀 수 있어요.</p>`:''}`};
 function who(){
-  return head('매일 영어','<p class="ask">누가 공부하나요?</p>')+`<main>${Object.entries(G.users).map(([id,u])=>`<button class="person" style="background:${esc(u.color)}" data-user="${id}"><b>${esc(u.name)}</b><span>${u.wl?`${u.n}일 완료<br>${wn(u.wl)}`:'수준 테스트부터<br>시작해요'}</span></button>`).join('')}<button class="lite" data-do="admin">관리자 메뉴</button>${upd()}</main>`;
+  return head('매일 영어','<p class="ask">누가 공부하나요?</p>')+`<main>${Object.entries(G.users).map(([id,u])=>`<button class="person" style="background:${esc(u.color)}" data-user="${id}"><b>${esc(u.name)}</b><span>${u.wl?`${u.n}일 완료<br>${wn(u.wl)}`:'수준 테스트부터<br>시작해요'}</span></button>`).join('')}<button class="lite" data-do="link">연결 설정</button>${upd()}</main>`;
 }
 function today(){
   const name=`<span class="hd">${esc(S.name)}<button data-do="who">사람 바꾸기</button></span>`;
@@ -173,16 +186,12 @@ function notes(){
 }
 function test(){
   const T=S.test;
-  if(T.ph==='end')return head('수준 테스트 결과',`<p class="ask">${esc(S.name)}의 추천 수준</p>`)+`<main>${row('단어',wn(T.w))}${row('문법',gn(T.g))}<h2>단계별 점수</h2>${T.log.map(([n,a,b])=>row(esc(n),`${a} / ${b}`)).join('')}<p class="s">한 문제까지는 틀려도 통과예요. 통과하지 못한 첫 단계부터 공부해요. 문제 수가 적어 한 단계쯤 다르게 나올 수 있어요.</p><button class="go b" data-do="apply">이 수준으로 ${S.wl?'바꾸기':'시작하기'}</button>${S.wl?'<p class="s">수준을 바꾸려면 관리자 비밀번호가 필요해요.</p>':''}<button class="lite" data-do="retest">다시 테스트하기</button>${S.wl?'<button class="lite" data-do="keep">지금 수준 그대로 두기</button>':''}</main>`;
+  if(T.ph==='end')return head('수준 테스트 결과',`<p class="ask">${esc(S.name)}의 추천 수준</p>`)+`<main>${row('단어',wn(T.w))}${row('문법',gn(T.g))}<h2>단계별 점수</h2>${T.log.map(([n,a,b])=>row(esc(n),`${a} / ${b}`)).join('')}<p class="s">한 문제까지는 틀려도 통과예요. 통과하지 못한 첫 단계부터 공부해요. 문제 수가 적어 한 단계쯤 다르게 나올 수 있어요.</p><button class="go b" data-do="apply">${S.wl?'이 수준으로 바꿔 달라고 하기':'이 수준으로 시작하기'}</button>${S.wl?'<p class="s">부모님이 관리자용 앱에서 확인하면 수준이 바뀌어요.</p>':''}<button class="lite" data-do="retest">다시 테스트하기</button>${S.wl?'<button class="lite" data-do="keep">지금 수준 그대로 두기</button>':''}</main>`;
   const q=T.qs[T.i];
   return head('수준 테스트',`<p>${T.n}번째 문제 · ${q.say?'단어':'문법'}</p>`)+`<main>${q.say?'<p class="s">뜻을 고르세요</p>':''}<p class="${q.say?'word':'q'}">${esc(q.q)}</p>${q.o.map((o,i)=>`<button class="opt" data-tp="${i}">${esc(o)}</button>`).join('')}<button class="lite" data-tp="-1">잘 모르겠어요</button><button class="lite" data-do="home">잠시 멈추기</button></main>`;
 }
-function admin(){
-  const sel=(id,k,opts,v,l)=>`<label>${l}<select id="${k}-${id}" data-lv="${id}">${v?'':'<option value="">테스트 전</option>'}${opts.map(([a,b])=>`<option value="${a}" ${a===v?'selected':''}>${b}</option>`).join('')}</select></label>`;
-  return head('관리자 메뉴')+`<main>${Object.entries(G.users).map(([id,u])=>`<h2>${esc(u.name)}</h2>${row('마친 수업',u.n+'일')}${row('연속 학습',streak(u)+'일')}${row('다시 볼 문제',Object.keys(u.wrong).length+'개')}<div class="two">${sel(id,'wl',WL,u.wl,'단어 수준')}${sel(id,'gl',GL,u.gl,'문법 수준')}</div>${id.startsWith('x-')?(del===id?`<div class="ex"><p><b>${esc(u.name)}의 기록을 모두 지울까요?</b></p><p class="s">이 휴대폰에서 지우면 되돌릴 수 없어요.</p><button class="lite" data-del="${id}" data-yes="1">네, 지우기</button><button class="lite" data-del="">취소</button></div>`:`<button class="lite" data-del="${id}">${esc(u.name)} 지우기</button>`):''}`).join('')}<p id="saved" class="ok" role="status"></p><h2>사람 추가</h2><form id="af"><input id="newname" maxlength="10" autocomplete="off" aria-label="새로운 사람 이름" placeholder="이름이나 별명"><button class="go b">추가하기</button></form><h2>Claude에게 기록 보내기</h2><p class="s">${G.key?'연결 키가 저장되어 있어요.':'GitHub에서 만든 연결 키를 붙여 넣으세요.'} 키는 이 휴대폰에만 저장돼요.</p><form id="kf"><input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="연결 키" placeholder="github_pat_…"><button class="go b">연결 키 저장</button></form>${G.key?'<button class="lite" data-do="delkey">연결 키 지우기</button>':''}<h2>비밀번호</h2><button class="lite" data-do="newpin">비밀번호 바꾸기</button><button class="go b" data-do="who">나가기</button></main>`;
-}
-function pinView(){
-  return head(pin.set?'관리자 비밀번호 만들기':'관리자 비밀번호')+`<main><p class="q">${esc(pin.why)}</p><p class="s">${pin.set?'숫자 4자리를 정해 주세요. 잊으면 찾을 수 없으니 꼭 적어 두세요.':'숫자 4자리를 입력하세요.'}</p><form id="pf"><input id="pin" aria-label="관리자 비밀번호 4자리" type="${pin.set?'text':'password'}" inputmode="numeric" maxlength="4" autocomplete="off"><p class="no" role="alert">${esc(pin.err)}</p><button class="go b">확인</button></form><button class="lite" data-do="pinback">취소</button></main>`;
+function link(){
+  return head('연결 설정')+`<main><h2>Claude에게 기록 보내기</h2><p class="s">${G.key?'연결 키가 저장되어 있어요.':'부모님이 준 연결 키를 붙여 넣으세요.'} 키는 이 휴대폰에만 저장돼요.</p><form id="kf"><input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="연결 키" placeholder="github_pat_…"><button class="go b">연결 키 저장</button></form>${G.key?'<button class="lite" data-do="delkey">연결 키 지우기</button>':''}<p id="saved" class="ok" role="status"></p><button class="lite" data-do="who">나가기</button></main>`;
 }
 function study(){
   const R=S.run,g=L.grammar.find(x=>x.id===R.gid),x=R.steps[R.i],bar=`<div class="bar"><i style="width:${Math.round(R.i/R.steps.length*100)}%"></i></div>`;
@@ -200,24 +209,21 @@ function study(){
 }
 function draw(){
   if(!L)return app.innerHTML=head('매일 영어')+'<main><p>수업을 불러오지 못했어요. 인터넷에 연결한 뒤 다시 열어 주세요.</p></main>';
-  if(tab==='pin'&&!pin||tab==='study'&&!S?.run||tab==='test'&&!S?.test||!S&&!['who','admin','pin'].includes(tab))tab=S?'today':'who';
-  app.innerHTML={who,today,words,notes,test,admin,pin:pinView,study}[tab]();
+  if(tab==='study'&&!S?.run||tab==='test'&&!S?.test||!S&&!['who','link'].includes(tab))tab=S?'today':'who';
+  app.innerHTML={who,today,words,notes,test,link,study}[tab]();
 }
 const act={
   who(){S=null;G.cur='';save();go('who')},
   start(){S.run?.day&&S.run.i>0?go('study'):begin()},
   test(){S.test?go('test'):startTest()},retest:startTest,
-  apply(){const T=S.test,u=S,f=()=>{(u.tests||=[]).push({day:day(),word:T.w,grammar:T.g,log:T.log});setLevel(u,T.w,T.g);u.test=null;save();go('today')};u.wl&&(u.wl!==T.w||u.gl!==T.g)?askPin(u.name+'의 수준을 바꿀까요?',f,'test'):f()},
+  apply(){const T=S.test,first=!S.wl;(S.tests||=[]).push({day:day(),word:T.w,grammar:T.g,log:T.log,request:!first,lvRev:S.lvRev||0});S.test=null;first?setLevel(S,T.w,T.g):touch(S);G.msg=first?'':'수준 변경을 부탁했어요. Wi-Fi에서 주고받으면 부모님께 전달돼요.';save();go('today');autoSync()},
   keep(){S.test=null;save();go('today')},
-  admin(){askPin(G.pin?'관리자만 들어갈 수 있어요.':'처음 한 번만 정하면 돼요.',()=>go('admin'),'who')},
-  newpin(){G.pin='';askPin('새 비밀번호를 정하세요.',()=>go('admin'),'admin')},
-  pinback(){const b=pin.back;G.pin=load(KEY,{}).pin||'';pin=null;go(b)},
+  link(){go('link')},
   import(){const o=load(OLD,{});let n=S.n;for(const[id,x]of Object.entries(o.done||{})){const k=id.slice(1);if(!S.wd['h2-'+k]){n++;S.wd['h2-'+k]=n}S.gd['g'+k]=S.gd['g'+k]||n;if(x.day)S.days[x.day]=1}S.n=n;for(const k in o.wrong||{})S.wrong[k.replace(/^g:L/,'g:g')]=1;S.notes=[...(o.notes||[]),...S.notes];G.imported=true;touch(S);save();draw()},
   review,next:step,home(){go('today')},auto(){G.auto=!G.auto;save();draw();autoSync()},
   sync(){const w=wifi();if(w===true)return sync();if(w===false){G.msg='지금은 모바일 데이터예요. Wi-Fi에 연결한 뒤 눌러 주세요.';return draw()}ask=true;G.msg='';draw()},
   syncyes:()=>sync(),syncno(){ask=false;draw()},
   delkey(){G.key='';save();draw()},
-  fblevel(){const u=S,f=u.fb;askPin(u.name+'의 수준을 바꿀까요?',()=>{setLevel(u,f.wordLevel||u.wl,f.grammarLevel||u.gl);go('today')},'today')},
   check(){const x=S.run.steps[S.run.i],t=(S.run.txt||'').trim();if(!t)return document.getElementById('wr').focus();const hit=x.answers.find(a=>norm(a)===norm(t));let best=hit||near(t,x.answers);best+=/\?$/.test(x.ko)?'?':'.';S.run.res={ok:!!hit,best};save();draw()},
   rewrite(){S.run.res=undefined;save();draw();document.getElementById('wr').focus()},
   wnext(){const x=S.run.steps[S.run.i];S.notes.push({day:day(),ko:x.ko,en:S.run.txt.trim(),best:S.run.res.ok?'':S.run.res.best});step()},
@@ -228,7 +234,6 @@ const act={
 app.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.say)return talk(d.say);if(d.tab)return go(d.tab);
-  if(d.del!==undefined){if(d.yes){delete G.users[d.del];if(G.cur===d.del){G.cur='';S=null}save();del=''}else del=d.del;return draw()}
   if(d.user){G.cur=d.user;S=G.users[d.user];save();return go('today')}
   if(d.tp!==undefined)return testPick(S.test.qs[S.test.i]?.o[d.tp]);
   if(d.pick!==undefined){const R=S.run,x=R.steps[R.i];if(R.pick!==undefined)return;R.pick=x.o[d.pick];
@@ -238,17 +243,8 @@ app.addEventListener('click',e=>{
   act[d.do]?.();
 });
 app.addEventListener('submit',e=>{e.preventDefault();
-  if(e.target.id==='af'){const n=document.getElementById('newname').value.trim();if(!n)return;const say=t=>document.getElementById('saved').textContent=t;
-    if(Object.values(G.users).some(u=>u.name===n))return say('같은 이름이 이미 있어요. 다른 이름을 써 주세요.');
-    const C=['#7a3e00','#5b2a9d','#006272','#8a1c1c','#3d5a00','#444b5d'],k=Object.keys(G.users).length;
-    G.users['x-'+Math.random().toString(36).slice(2,8)]=person(n,C[(k-3+C.length)%C.length]);save();draw();return say(n+'을(를) 추가했어요. 나가서 이름을 고르고 수준 테스트를 하세요.')}
   if(e.target.id==='kf'){const k=document.getElementById('key').value.trim();if(!k)return;G.key=k;save();draw();document.getElementById('saved').textContent='연결 키를 저장했어요.';return}
-  const v=document.getElementById('pin').value;
-  if(!/^\d{4}$/.test(v))pin.err='숫자 4자리로 입력해 주세요.';
-  else if(pin.set||v===G.pin){if(pin.set){G.pin=v;save()}const f=pin.then;pin=null;return f()}
-  else pin.err='비밀번호가 맞지 않아요.';
-  draw();document.getElementById('pin').focus()});
-app.addEventListener('change',e=>{const id=e.target.dataset.lv;if(!id)return;const u=G.users[id];setLevel(u,document.getElementById('wl-'+id).value||'e4',document.getElementById('gl-'+id).value||'g1');draw();document.getElementById('saved').textContent=u.name+'의 수준을 저장했어요.'});
+});
 app.addEventListener('input',e=>{if(e.target.id==='wr'&&S?.run){S.run.txt=e.target.value;save()}});
 addEventListener('visibilitychange',()=>{if(!document.hidden)autoSync()});addEventListener('online',autoSync);navigator.connection?.addEventListener?.('change',autoSync);
 (async()=>{
