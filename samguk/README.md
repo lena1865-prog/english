@@ -8,11 +8,13 @@
 - `ui.js`, `style.css` 화면. 전투의 육각형 판도 여기서 그린다
 - `terrain.js` 성터 104곳 둘레의 실제 지형. `tools/render-terrain.py`가 만들고 첫 전투 전에 불러온다. 고도: AWS Terrain Tiles(SRTM 등), 땅 덮임: © ESA WorldCover 2021 (Copernicus Sentinel, CC BY 4.0). 오늘날의 땅이라 댐 호수나 바뀐 물길이 섞여 있다
 - 직접 지휘하는 전투의 규칙은 `engine.js`의 `전장`부터 `aiMove`까지. 병종(`UT`, 나라별 `unit`), 지형(`GROUND`, `COST`), 피해 맞춤값(`KF`, `KS`). 다른 나라끼리의 전투는 칸 없이 계산한다
+- 병사: 상한(`armyCap`)은 성마다 `cityCap`(인구 × 규모 × 개발도 × 민심)의 합, 유지비는 `upkeep`(금과 군량, 병종별 `UP`). 못 내면 `endTurn`에서 흩어진다. 전투 뒤 피난은 `flee`, 귀향은 `comeHome`
 - 배: `ships`, `shipyard`. 바닷길로 군사를 보낼 때 떠나는 항구의 배가 줄고 군사와 함께 옮겨 간다
 - `battle3d.js` 3D 전투 장면. `castle.js`의 성 모델과 `lib/three.min.js`(three.js r160, MIT)를 쓴다. WebGL이 없으면 `ui.js`의 그림 장면이 나온다
 - `map.js` 자동 생성된 지도. 성의 위치를 바꾸면 `tools/build-map.js`로 다시 만든다 (해안선·강: Natural Earth, 퍼블릭 도메인)
 - `routes.js` 자동 생성된 도로와 바닷길 모양 (`tools/render-routes.py`)
 - `img/` 지도(`tools/render-map.py`)와 성 그림(`castle.js`의 3D 모델을 `tools/render-castles.js`로 찍은 것). 고도 자료: AWS Terrain Tiles(Mapzen, SRTM, GMTED2010, ETOPO1)
+- 그림 만들기: `tools/render-castles.js`가 `compose.js`(그늘·번짐·색 보정)와 `items.js`(아이콘 모형)를 써서 성, `icons`, `items`(자원·내정·물품), `units`(병사)를 찍고, `tools/thumbs.py`가 작은 성 그림을 모은다. 인물 초상은 `ui.js`의 `face`가 그린다
 - `tools/sim.js` 균형 점검: `node tools/sim.js 8`. 480년에 역사와 같은 성의 비율도 나온다. `PASSIVE=1`은 플레이어가 내정만 할 때, `V=1`은 어긋난 성 목록
 
 이름이 분명하지 않은 440년의 성은 가장 널리 알려진 이름을 썼고, 인구·병력·개발도는 사료가 아니라 게임용 수치다.

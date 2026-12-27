@@ -47,8 +47,8 @@ DATA.nations = {
     goal:{ text:'북벌: 낙양과 장안을 되찾는다', own:['nakyang','jangan'] } },
   rou: { name:'유연', seal:'蠕', color:'#7d8c3c', ruler:'칙련가한', cap:'gahan', diff:'어려움',
     intro:'초원의 주인. 밭은 없지만 말이 있다. 북위의 변경은 언제나 가장 가까운 곳간이다.',
-    traits:{ 내정:'농업 수입 -20%, 기병 모집 금 -40%, 기병 유지비 -60%', 외교:'북위와 대대로 원수. 동맹을 맺기 쉽다', 전투:'기병 +20%, 방어 +45%, 약탈 2배, 원정 보급 +2합에 겨울 감소 없음. 공성 -25%' },
-    mods:{ agri:.8, herd:.4, cavCost:.6, cav:1.2, loot:2, supply:1, defend:1.45, siege:.75, allyAcc:10 },
+    traits:{ 내정:'농업 수입 -20%, 기병 모집 금 -40%, 기병 유지비 -60%, 병사 상한 1.9배', 외교:'북위와 대대로 원수. 동맹을 맺기 쉽다', 전투:'기병 +20%, 방어 +45%, 약탈 2배, 원정 보급 +2합에 겨울 감소 없음. 공성 -25%' },
+    mods:{ agri:.8, herd:.4, levy:1.9, cavCost:.6, cav:1.2, loot:2, supply:1, defend:1.45, siege:.75, allyAcc:10 },
     special:{ name:'거짓 후퇴', phase:'field', tac:null, mul:1.5, desc:'달아나는 척 끌어들여 활을 쏜다. 이번 합의 위력 +50%, 상성에서 지지 않는다' , safe:1},
     goal:{ text:'초원의 복수: 평성과 통만성을 점령한다', own:['pyeongseong','tongman'] } },
 };
