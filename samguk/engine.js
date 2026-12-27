@@ -25,6 +25,7 @@ const total=t=>t.inf+t.arc+t.cav+t.nav;
 const army=(S,n)=>sum(own(S,n).map(i=>total(S.cities[i].t)));
 const alive=S=>NI.filter(n=>S.nations[n].alive);
 const has=(S,n,r)=>!!n&&S.nations[n].ref.includes(r);
+const rl=(S,n,r)=>{ if(!n)return 0; let c=0;for(const x of S.nations[n].ref)if(x===r)c++; return c?.5+c*.5:0 }; // 국책의 세기: 한 번 1, 겹치면 하나마다 절반씩 더해 1.5, 2
 const josa=t=>t.replace(/(.)(이\(가\)|을\(를\)|와\(과\)|\(으\)로)/g,(m,c,j)=>{ const k=c.charCodeAt(0)-0xAC00,f=k>=0&&k<11172?k%28:0; return c+(j[0]==='이'?(f?'이':'가'):j[0]==='을'?(f?'을':'를'):j[0]==='와'?(f?'과':'와'):(f&&f!==8?'으로':'로')) });
 const log=(S,text,kind='',ns=[],off)=>{ S.log.push({t:S.turn,text:josa(text),kind,me:ns.includes(S.me),...(off?{off}:{})}); if(S.log.length>400)S.log.splice(0,100) };
 
@@ -91,23 +92,23 @@ function migrate(S){ GX=S?.gen||{}; if(!S||S.v===3)return S; if(S.v!==2)return n
 // ---- 보정값 ----
 function M(S,n,k){ if(!n)return({order:0,price:1,cap:0}[k]??1);
   let v=N[n].mods[k]; if(v===undefined)v=['order','cap','sea','supply','ironSell','tradeAcc','allyAcc','tributeAcc'].includes(k)?0:1;
-  const r=x=>has(S,n,x);
-  if(k==='agri')v*=(r('ugyeong')?1.15:1)*(r('u_wae')?1.1:1)*(r('u_song')?1.12:1);
-  if(k==='comm')v*=(r('sijeon')?1.08:1)*(r('u_bae')?1.15:1)*(r('u_song')?1.12:1)*(using(S,n,'lacquer')?1.06:1);
-  if(k==='iron'&&r('gongbang'))v*=1.15;
-  if(k==='order')v+=(r('yul')?1:0)+(r('u_bae')?1:0)+(r('u_gay')?2:0)+(r('u_wei')?2:0)+(using(S,n,'goldw')?.5:0)+(using(S,n,'buddha')?.5:0);
-  if(k==='envoy')v*=(1+[0,.1,.2,.3,.4][cultureLv(S,n)])*(r('bul')?1.2:1)*(using(S,n,'silk')?1.15:1);
+  const r=x=>rl(S,n,x);
+  if(k==='agri')v*=(1+.15*r('ugyeong'))*(1+.1*r('u_wae'))*(1+.12*r('u_song'));
+  if(k==='comm')v*=(1+.08*r('sijeon'))*(1+.15*r('u_bae'))*(1+.12*r('u_song'))*(using(S,n,'lacquer')?1.06:1);
+  if(k==='iron')v*=1+.15*r('gongbang');
+  if(k==='order')v+=1*r('yul')+1*r('u_bae')+2*r('u_gay')+2*r('u_wei')+(using(S,n,'goldw')?.5:0)+(using(S,n,'buddha')?.5:0);
+  if(k==='envoy')v*=(1+[0,.1,.2,.3,.4][cultureLv(S,n)])*(1+.2*r('bul'))*(using(S,n,'silk')?1.15:1);
   if(k==='envoy'&&natSum(S,n,'scholar',0,0,1))v*=1.1;
   if(k==='price')v*=(1+[0,0,.1,.2,.3][cultureLv(S,n)])*(using(S,n,'celadon')?1.08:1);
-  if(k==='cap')v+=(r('sijeon')?3:0)+(using(S,n,'glass')?1:0);
-  if(k==='recruit'&&r('u_wae'))v*=1.3;
-  if(k==='siege'&&r('gongseong'))v*=1.3;
-  if(k==='cav'&&r('u_rou'))v*=1.12;
+  if(k==='cap')v+=Math.floor(3*r('sijeon'))+(using(S,n,'glass')?1:0);
+  if(k==='recruit')v*=1+.3*r('u_wae');
+  if(k==='siege')v*=1+.3*r('gongseong');
+  if(k==='cav')v*=1+.12*r('u_rou');
   if(k==='arc'&&using(S,n,'bow'))v*=1.08;
   if(k==='inf'&&using(S,n,'armor'))v*=1.08;
-  if(k==='defend'&&r('u_gay'))v*=1.15;
+  if(k==='defend')v*=1+.15*r('u_gay');
   if(k==='defend'&&crisis(S,n))v*=1.25;
-  if(k==='culw'&&r('taehak'))v*=1.3;
+  if(k==='culw')v*=1+.3*r('taehak');
   return v;
 }
 
@@ -132,7 +133,7 @@ const natSum=(S,n,k,...v)=>sum(own(S,n).map(i=>tv(S,i,k,...v)));
 const opened=(S,i)=>{ const c=S.cities[i],[a,b]=DATA.cities[i].goods, need=DATA.goods[b].cul?'cul':'craft';
   const x=1+tv(S,i,'silk',.2,.5,1)+tv(S,i,'artisan',.4,.9,1.5);
   return [{g:a,need:'comm',lv:25,ok:c.comm>=25,out:c.comm>=25?(.35+c.comm/110)*x:0},{g:b,need,lv:55,ok:c[need]>=55,out:c[need]>=55?(.3+c[need]/130)*x:0}] };
-function prod(S,n,g){ let q=0; for(const i of own(S,n))for(const o of opened(S,i))if(o.g===g)q+=o.out; return q*(has(S,n,'gongbang')?1.2:1) }
+function prod(S,n,g){ let q=0; for(const i of own(S,n))for(const o of opened(S,i))if(o.g===g)q+=o.out; return q*(1+.2*rl(S,n,'gongbang')) }
 function using(S,n,g){ return n===S.me ? !!S.nations[n].use[g]&&(S.nations[n].stock[g]||0)>=1 : prodC(S,n,g)>=1 }
 let pc={}; // AI가 쓰는 물건은 생산량으로 판단. 철마다 한 번만 계산
 function prodC(S,n,g){ const k=n+g; if(pc.C!==S.cities||pc.t!==S.turn)pc={C:S.cities,t:S.turn}; return pc[k]??(pc[k]=prod0(S,n,g)) }
@@ -183,7 +184,7 @@ function budget(S,n,s=month(S)-1){ const o=own(S,n), r={gold:0,grain:0,iron:0,tr
   r.net={gold:Math.round(r.gold+r.ironGold+r.customs+r.trib-r.upGold),grain:Math.round(r.grain-r.upGrain),iron:Math.round(r.iron)}; return r }
 const customs=(S,m)=>(8+Math.min(own(S,m).length,20))/3; // 교역국에서 들어오는 관세(달마다)
 const tribute=(S,n)=>.12*sum(own(S,n).map(i=>cityIncome(S,i).gold));
-const maxAide=(S,n)=>1+Math.floor(own(S,n).length/6)+(has(S,n,'taehak')?1:0)+(has(S,n,'u_sil')?1:0)+[0,0,0,1,2][cultureLv(S,n)];
+const maxAide=(S,n)=>1+Math.floor(own(S,n).length/6)+Math.floor(rl(S,n,'taehak'))+Math.floor(rl(S,n,'u_sil'))+[0,0,0,1,2][cultureLv(S,n)];
 function refresh(S,n){ for(const id of active(S,n))S.off[id].done=0; S.nations[n].aide=maxAide(S,n); S.nations[n].dip={}; count(S,n); S.nations[n].cap2={}; S.nations[n].mkt=0; for(const i of own(S,n)){if(S.cities[i].yard){S.cities[i].ships=ships(S,i)+S.cities[i].yard;S.cities[i].yard=0}S.cities[i].fresh={inf:0,arc:0,cav:0,nav:0};S.cities[i].rec=0;S.cities[i].did={}} }
 
 // ---- 내정 ----
@@ -191,7 +192,7 @@ const workCost=(S,n,w)=>Math.round(DATA.works[w].gold*(using(S,n,'tea')?.9:1));
 const WK={agri:'pol',comm:'pol',craft:'pol',cul:'int',wall:'lead',order:'cha',train:'lead'}; // 일마다 쓰는 능력
 const eff=v=>.65+v/143;
 function workGain(S,i,w,v=50){ const c=S.cities[i],n=c.o; let g=(w==='order'?9:w==='train'?12:w==='wall'?7:w==='cul'?2.2:4.2)*eff(v);
-  if(w!=='order'&&w!=='train')g*=clamp(1.25-c[w]/(w==='wall'?150:105),.25,1.1)*DATA.grade[DATA.cities[i].apt[w]].mul; g*=M(S,n,'grow'); if(w==='craft'&&has(S,n,'gongbang'))g*=1.25; if(w==='cul')g*=M(S,n,'culw');
+  if(w!=='order'&&w!=='train')g*=clamp(1.25-c[w]/(w==='wall'?150:105),.25,1.1)*DATA.grade[DATA.cities[i].apt[w]].mul; g*=M(S,n,'grow'); if(w==='craft')g*=1+.25*rl(S,n,'gongbang'); if(w==='cul')g*=M(S,n,'culw');
   return Math.max(1,Math.min(Math.round(g),capOf(i,w)-Math.floor(c[w]))) }
 function work(S,i,w){ const c=S.cities[i],a=S.nations[c.o],g=workCost(S,c.o,w); if(a.cmd<1)return'움직일 장수가 없습니다'; if(a.gold<g)return'금이 부족합니다'; if(c[w]>=capOf(i,w))return'이 성에서 키울 수 있는 한계입니다'; if(c.did[w])return'이 성에서는 이번 달에 이미 했습니다';
   const o=take(S,c.o,WK[w]),v=workGain(S,i,w,o.v); a.gold-=g;const L0=tLv(S,i);c[w]+=v;c.did[w]=1;const L1=tLv(S,i);if(L1>L0)log(S,`${DATA.cities[i].name}이(가) ${DATA.traits[tr(i)].name} ${L1}단계로 발전했다.`,c.o===S.me?'up':'',[c.o]); return{v,who:o.name,up:L1>L0?L1:0} }
@@ -216,11 +217,16 @@ const recruitMax=(S,i)=>{ const c=S.cities[i]; return Math.max(0,Math.floor(Math
 function recruit(S,i,u,q,led=false){ const c=S.cities[i],a=S.nations[c.o],k=unitCost(S,c.o,u,i); if(!led&&a.cmd<1)return'움직일 장수가 없습니다'; if(c.did.rec)return'이 성에서는 이번 달에 이미 징병했습니다'; q=Math.min(q,recruitMax(S,i)); if(q<100)return army(S,c.o)+100>armyCap(S,c.o)?'병사가 상한에 이르렀습니다':'더 징병할 수 없습니다';
   if(a.gold<k.gold*q/1000)return'금이 부족합니다'; if(a.iron<k.iron*q/1000)return'철이 부족합니다';
   const T=total(c.t);c.train=(c.train*T+15*q)/(T+q);c.did.rec=1;if(!led)take(S,c.o,'cha');a.gold=Math.round(a.gold-k.gold*q/1000);a.iron=Math.round(a.iron-k.iron*q/1000);c.t[u]+=q;c.fresh[u]+=q;c.rec+=q;c.pop-=q/1000;c.order=clamp(c.order-q/c.pop/2.2,0,100); return q }
-const reformCost=(S,n)=>Math.round((260+130*S.nations[n].ref.length)*(N[n].mods.reform||1));
+// 국책 칸: 모든 성의 농업·상업·공업·문화를 더한 내정 합계가 오르면 늘어난다. 합계가 줄어도 시행 중인 국책은 남는다
+const SLOTS=[0,0,900,1400,2000,2700,3500,4400,5400,6500,7800,9200],STACK=3;
+const devSum=(S,n)=>Math.floor(sum(own(S,n).map(i=>{const c=S.cities[i];return c.agri+c.comm+c.craft+c.cul}))),slots=(S,n)=>{const d=devSum(S,n);return SLOTS.filter(x=>x<=d).length},nextSlot=(S,n)=>{const d=devSum(S,n);return SLOTS.find(x=>x>d)};
+const reformCost=(S,n,c=S.nations[n].ref.length)=>Math.round((260+130*c)*(N[n].mods.reform||1));
 const reformList=n=>({...DATA.reforms,['u_'+n]:DATA.unique[n]});
-function reform(S,n,r){ const a=S.nations[n],k=reformCost(S,n); if(a.ref.includes(r))return'이미 시행했습니다'; if(a.cmd<1)return'움직일 장수가 없습니다'; if(a.gold<k)return'금이 부족합니다'; take(S,n,'pol');a.gold-=k;a.ref.push(r);
-  if(r==='bul'||r==='u_sil')for(const i of own(S,n))S.cities[i].order=clamp(S.cities[i].order+10,0,100);
-  log(S,`${N[n].name}이(가) 국책 '${reformList(n)[r].name}'을(를) 시행했다.`,'',[n]); return true }
+// out을 주면 그 국책을 거두고 그 칸에 새로 시행한다. 거두면 모든 성의 민심이 2 떨어진다
+function repeal(S,n,r){ const a=S.nations[n],i=a.ref.lastIndexOf(r); if(i<0)return'시행하지 않은 국책입니다'; a.ref.splice(i,1); for(const c of own(S,n))S.cities[c].order=clamp(S.cities[c].order-2,0,100); return true }
+function reform(S,n,r,out){ const a=S.nations[n],k=reformCost(S,n,a.ref.length-(out?1:0)); if(a.ref.filter(x=>x===r).length-(out===r?1:0)>=STACK)return`같은 국책은 ${STACK}번까지 겹칠 수 있습니다`; if(!out&&a.ref.length>=slots(S,n))return'국책 칸이 모자랍니다'; if(out&&!a.ref.includes(out))return'시행하지 않은 국책입니다'; if(a.cmd<1)return'움직일 장수가 없습니다'; if(a.gold<k)return'금이 부족합니다'; a.once??=[...a.ref]; if(out)repeal(S,n,out); take(S,n,'pol');a.gold-=k;const once=a.once??=[...a.ref],first=!once.includes(r); if(first)once.push(r); a.ref.push(r);
+  if(first&&(r==='bul'||r==='u_sil'))for(const i of own(S,n))S.cities[i].order=clamp(S.cities[i].order+10,0,100);
+  log(S,`${N[n].name}이(가) 국책 '${reformList(n)[r].name}'을(를) ${out?`'${reformList(n)[out].name}' 대신 `:''}시행했다.`,'',[n]); return true }
 
 // ---- 군사 ----
 // ---- 배 ---- 바닷길로 군사를 보내려면 떠나는 항구에 배가 있어야 한다. 한 척에 100명, 수군은 저마다 제 배를 탄다
@@ -248,13 +254,13 @@ const SA={ assault:{name:'총공격',desc:'성벽을 넘어 병력을 친다. �
 const SD={ shoot:{name:'수성 사격',desc:'성벽에서 쏜다. 총공격에 강하다'}, repair:{name:'성벽 보수',desc:'성벽을 고치고 공성 병기를 막는다'}, sortie:{name:'야습',desc:'공성 병기와 포위를 깨뜨린다. 총공격에 약하다'} };
 function makeBattle(S,o){ // o:{att,from,to,t,sea}
   const c=S.cities[o.to],def=c.o,ter=DATA.cities[o.to].terrain,w=season(S)===3;
-  let sup=9+(M(S,o.att,'supply')?2:0)+(has(S,o.att,'yeokcham')?3:0)-(o.sea?1:0)-(w&&!M(S,o.att,'supply')&&!using(S,o.att,'fur')?3:0);
+  let sup=9+(M(S,o.att,'supply')?2:0)+Math.floor(3*rl(S,o.att,'yeokcham'))-(o.sea?1:0)-(w&&!M(S,o.att,'supply')&&!using(S,o.att,'fur')?3:0);
   const navs=clamp((o.t.nav||0)/Math.max(1,total(o.t)*.25),0,1);
   const dl=def?active(S,def).filter(i=>S.off[i].hurt<=S.turn).sort((x,y)=>stat(S,y,'lead')-stat(S,x,'lead'))[Math.floor(rnd(S)*2)]||null:null;
   return{ ...o,def,ter,wm:wallMul(S,o.to),duel:!!(o.lead&&dl),hurt:[],round:1,phase:null,wall:c.wall,wall0:c.wall,sup,sup0:sup,loot:0,seaMul:o.sea&&!M(S,o.att,'sea')&&!tv(S,o.from,'naval',0,1,1)?.72+.28*navs:1,
     A:{t:{...o.t},t0:{...o.t},mor:82,sp:true,off:o.lead||null,cp:surge(S,o.att,o.to)*cityPow(S,o.from,o.t)*(N[o.att].mods.attack||1),tr:S.cities[o.from].train}, D:{t:{...c.t},t0:{...c.t},mor:66+c.order/6,sp:true,off:dl,cp:cityPow(S,o.to,c.t),tr:c.train}, aid:aidFor(S,o.to), aid0:0, over:null, plan:null, msgs:[] } }
 function sidePow(S,B,k){ const s=B[k],n=k==='A'?B.att:B.def; let p=0; for(const u of U)p+=s.t[u]*unitPow(S,n,u,B.ter)*(B.phase==='siege'?(k==='A'?{inf:1,arc:1,cav:.55,nav:.9}:{inf:1.05,arc:1.2,cav:.6,nav:.9})[u]:1);
-  if(k==='D'){p=(p+B.aid)*M(S,n,'defend')} else {p*=B.seaMul*(has(S,n,'u_gog')?1.12:1)} return p*(.55+.45*s.mor/100)*(.82+(s.off?stat(S,s.off,'lead'):45)/333)*trm(s.tr)*s.cp }
+  if(k==='D'){p=(p+B.aid)*M(S,n,'defend')} else {p*=B.seaMul*(1+.12*rl(S,n,'u_gog'))} return p*(.55+.45*s.mor/100)*(.82+(s.off?stat(S,s.off,'lead'):45)/333)*trm(s.tr)*s.cp }
 function wpow(S,B,k,tac){ const s=B[k],n=k==='A'?B.att:B.def; let a=0,b=0; for(const u of U){const q=s.t[u]*unitPow(S,n,u,B.ter);a+=q*TAC[tac].w[u];b+=q} return sidePow(S,B,k)*(b?a/b:0) }
 function setPhase(S,B,f){ B.phase=f; if(B.aid0===0)B.aid0=B.aid; if(B.live){if(!B.A.sq)B.sup+=2;lineup(S,B)} plan(S,B) }
 
@@ -509,7 +515,7 @@ function* aiTurn(S,n){ const a=S.nations[n]; yield* campaign(S,n); let o=own(S,n
 }
 function aiHome(S,n,front=[]){ // 내정 명령 자동 집행. 위임에도 쓴다
   const a=S.nations[n],me=n===S.me&&!S.autoMe; let guard=30,did=[]; const bg=budget(S,n,0),year4=sum(GRAIN.map((_,k)=>budget(S,n,k).net.grain));
-  if(!me&&a.gold>reformCost(S,n)*1.25&&rnd(S)<.2){ const l=Object.keys(reformList(n)).filter(r=>!a.ref.includes(r)); if(l.length)reform(S,n,a.ref.includes('u_'+n)?pick(S,l):'u_'+n) }
+  if(!me&&a.ref.length<slots(S,n)&&a.gold>reformCost(S,n)*1.25&&rnd(S)<.2){ const l=Object.keys(reformList(n)).filter(r=>!a.ref.includes(r)); if(l.length)reform(S,n,a.ref.includes('u_'+n)?pick(S,l):'u_'+n) }
   if(!me&&a.grain<700&&a.gold>250)market(S,n,Math.min(500,(a.gold-150)*2)); if(!me&&a.grain>4000)market(S,n,-500);
   while(a.cmd>0&&a.gold>60&&guard-->0){ const o=own(S,n); const low=o.filter(i=>S.cities[i].order<42&&!S.cities[i].did.order).sort((x,y)=>S.cities[x].order-S.cities[y].order)[0]; let i,w;
     if(low&&rnd(S)<.75){i=low;w='order'}
@@ -528,7 +534,7 @@ function* endTurn(S){
     let bad='',sh=0; if(a.grain<0){bad='군량';sh=Math.min(1,-a.grain/(b.upGrain||1));a.grain=0} if(a.gold<0){bad=bad?'금과 군량':'금';sh=Math.min(1,sh+Math.min(1,-a.gold/(b.upGold||1)));a.gold=0} // 창고 한도를 넘는 군량은 썩는다
     const cap=2500+own(S,n).length*400; if(a.grain>cap)a.grain=Math.round(cap+(a.grain-cap)*.9);
     if(bad){ for(const i of own(S,n)){const c=S.cities[i];for(const u of U)c.t[u]=Math.round(c.t[u]*(1-.02-.06*sh));c.train=Math.max(0,c.train-1-4*sh);c.order=clamp(c.order-.8-1.4*sh,0,100)} if(n===S.me)log(S,`${bad}이(가) 바닥나 유지비를 다 내지 못했다. 병사 ${Math.round(2+6*sh)}%가 흩어지고 훈련도와 민심이 떨어졌다.`,'bad',[n]) }
-    const od=(M(S,n,'order')+[1,0,-1.6][a.tax]-Math.max(0,own(S,n).length-20)*.05)/3, cu=((has(S,n,'u_song')?.2:0)+(has(S,n,'u_wei')?.2:0)+(using(S,n,'book')?.25:0)+(using(S,n,'buddha')?.1:0))/3, gs=using(S,n,'ginseng')?1.5:1, roy=natSum(S,n,'royal',.3,.6,1)/3;
+    const od=(M(S,n,'order')+[1,0,-1.6][a.tax]-Math.max(0,own(S,n).length-20)*.05)/3, cu=(.2*rl(S,n,'u_song')+.2*rl(S,n,'u_wei')+(using(S,n,'book')?.25:0)+(using(S,n,'buddha')?.1:0))/3, gs=using(S,n,'ginseng')?1.5:1, roy=natSum(S,n,'royal',.3,.6,1)/3;
     for(const i of own(S,n)){ const c=S.cities[i]; c.order=clamp(c.order+od+roy+nearSum(S,i,'holy',.5,1,1.5)/3+(c.order<50?.33:c.order>78?-.33:0),0,100); c.pop=Math.min(c.pop*(1+.00117*gs*(1+tv(S,i,'settle',1,2,3))*(c.order/60)),DATA.cities[i].pop*2.2); c.cul=Math.max(c.cul,Math.min(c.cul+cu+(nearSum(S,i,'scholar',.3,.6,1)+nearSum(S,i,'holy',0,0,.3))/3,capOf(i,'cul'))); if(c.wall<40)c.wall+=.17 }
     if(using(S,n,'jade'))for(const m of partners(S,n))addRel(S,n,m,.17);
     for(const g in DATA.goods){ if(n===S.me&&using(S,n,g))a.stock[g]-=1/3; a.stock[g]=Math.min(30,(a.stock[g]||0)+prod(S,n,g)/3); if(a.sat[g])a.sat[g]=Math.max(0,a.sat[g]-.55) } a.tradeGold=0 }
@@ -556,6 +562,6 @@ function effect(S,n,f){ const a=S.nations[n]; for(const k of['gold','grain','iro
 function goal(S,n){ const g=N[n].goal,l=[]; for(const i of g.own)l.push([DATA.cities[i].name,S.cities[i].o===n]); if(g.cities)l.push([`성 ${own(S,n).length}/${g.cities}`,own(S,n).length>=g.cities]); if(g.trades)l.push([`교역국 ${partners(S,n).length}/${g.trades}`,partners(S,n).length>=g.trades]); if(g.gold)l.push([`금 ${S.nations[n].gold}/${g.gold}`,S.nations[n].gold>=g.gold]); return{list:l,done:l.every(x=>x[1])} }
 const score=(S,n)=>Math.round(own(S,n).length*20+sum(own(S,n).map(i=>S.cities[i].pop))/8+culture(S,n)*6+army(S,n)/1500+partners(S,n).length*25);
 
-return{isPort,ships,shipNeed,shipCost,shipMax,shipyard,LOAD,YARD,fit,groups,polOf,polPlan,polRun,polAll,moveSq,FORMS,GROUND,GW,GH,WX,CW,RH,UM,dist,ut,cost,land,castleR,cellAt,turnE,cellName,zone,reach,openField:(S,B)=>B.f??=makeField(S,B),aims,hitMul,rangeOf,live,on,look,at,arrange,aiMove,camps,due,mi,troopCap,tr,tLv,tv,capOf,cityPow,wallMul,josa,setWho,active,free,isKing,die,rise,best,take,stat,offName,offInfo,tour,search,study,insight,duelP,duel,customs,eff,WK,sowP,migrate,month,GRAIN,maxAide,count,N,NI,CI,U,SEASON,LAST,TAC,SA,SD,ACT,adj,clamp,sum,rnd,key,year,season,dateText,pact,rel,own,total,army,alive,has,newGame,M,culture,cultureLv,admin,crisis,grainRate,marketMax,market,capital,opened,prod,using,partners,capacity,sellPrice,buyPrice,offers,sell,buy,autoSell,cityIncome,budget,workCost,workGain,work,unitCost,recruitMax,recruitMonth,armyCap,cityCap,levyRate,sizeOf,upkeep,upUnit,refugees,recruit,reformCost,reformList,reform,avail,move,aidFor,makeBattle,setPhase,wantField,canSp,step,autoStep,autoBattle,aiSp,winProb,startAttack,applyBattle,might,atWar,enemies,truce,can,chance,doAct,agree,declare,aiHome,endTurn,effect,goal,score,sidePow};
+return{isPort,ships,shipNeed,shipCost,shipMax,shipyard,LOAD,YARD,fit,groups,polOf,polPlan,polRun,polAll,moveSq,FORMS,GROUND,GW,GH,WX,CW,RH,UM,dist,ut,cost,land,castleR,cellAt,turnE,cellName,zone,reach,openField:(S,B)=>B.f??=makeField(S,B),aims,hitMul,rangeOf,live,on,look,at,arrange,aiMove,camps,due,mi,troopCap,tr,tLv,tv,capOf,cityPow,wallMul,josa,setWho,active,free,isKing,die,rise,best,take,stat,offName,offInfo,tour,search,study,insight,duelP,duel,customs,eff,WK,sowP,migrate,month,GRAIN,maxAide,count,N,NI,CI,U,SEASON,LAST,TAC,SA,SD,ACT,adj,clamp,sum,rnd,key,year,season,dateText,pact,rel,own,total,army,alive,has,newGame,M,culture,cultureLv,admin,crisis,grainRate,marketMax,market,capital,opened,prod,using,partners,capacity,sellPrice,buyPrice,offers,sell,buy,autoSell,cityIncome,budget,workCost,workGain,work,unitCost,recruitMax,recruitMonth,armyCap,cityCap,levyRate,sizeOf,upkeep,upUnit,refugees,recruit,reformCost,reformList,repeal,slots,nextSlot,devSum,STACK,rl,reform,avail,move,aidFor,makeBattle,setPhase,wantField,canSp,step,autoStep,autoBattle,aiSp,winProb,startAttack,applyBattle,might,atWar,enemies,truce,can,chance,doAct,agree,declare,aiHome,endTurn,effect,goal,score,sidePow};
 })();
 if (typeof module!=='undefined') module.exports=G;

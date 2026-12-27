@@ -10,6 +10,7 @@
 - `terrain.js` 성터 104곳 둘레의 실제 지형. `tools/render-terrain.py`가 만들고 첫 전투 전에 불러온다. 고도: AWS Terrain Tiles(SRTM 등), 땅 덮임: © ESA WorldCover 2021 (Copernicus Sentinel, CC BY 4.0). 오늘날의 땅이라 댐 호수나 바뀐 물길이 섞여 있다
 - 직접 지휘하는 전투의 규칙은 `engine.js`의 `전장`부터 `aiMove`까지. 병종(`UT`, 나라별 `unit`), 지형(`GROUND`, `COST`), 피해 맞춤값(`KF`, `KS`). 다른 나라끼리의 전투는 칸 없이 계산한다
 - 병사: 상한(`armyCap`)은 성마다 `cityCap`(인구 × 규모 × 개발도 × 민심)의 합, 유지비는 `upkeep`(금과 군량, 병종별 `UP`). 못 내면 `endTurn`에서 흩어진다. 공성전의 백성 사망은 `toll`, 전투 뒤 피난은 `flee`, 귀향은 `comeHome`
+- 국책: 칸 수는 `slots`(내정 합계 `devSum`), 겹친 세기는 `rl`, 거두기 `repeal`, 바꾸기는 `reform`의 `out`
 - 배: `ships`, `shipyard`. 바닷길로 군사를 보낼 때 떠나는 항구의 배가 줄고 군사와 함께 옮겨 간다
 - `battle3d.js` 3D 전투 장면. `castle.js`의 성 모델과 `lib/three.min.js`(three.js r160, MIT)를 쓴다. WebGL이 없으면 `ui.js`의 그림 장면이 나온다
 - `map.js` 자동 생성된 지도. 성의 위치를 바꾸면 `tools/build-map.js`로 다시 만든다 (해안선·강: Natural Earth, 퍼블릭 도메인)
