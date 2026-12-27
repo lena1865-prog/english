@@ -46,7 +46,6 @@ label{font-size:15px;color:var(--sub);margin-top:12px}select,input{display:block
 const KEY='daily-english-admin',REPO='https://api.github.com/repos/lena1865-prog/english-log/contents/',app=document.getElementById('app');
 const WL=[['e4','초등 4학년'],['m1','중학교 1학년'],['m3','중학교 3학년'],['h2','고등학교 2학년'],['h3','고등학교 3학년']],GL=[['g1','기초 (중1~2)'],['g2','중급 (중2~3)'],['g3','고등']];
 const wn=k=>WL.find(x=>x[0]===k)?.[1]||'테스트 전',gn=k=>GL.find(x=>x[0]===k)?.[1]||'테스트 전';
-const BASE={gongju:{name:'공주',color:'#b0246f'},solsol:{name:'솔솔',color:'#2036c9'},pine:{name:'솔방울',color:'#1d6847'}};
 const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch{return{}}};
 const A=Object.assign({pin:'',key:'',people:{},recs:{},fb:{},draft:{},at:'',msg:''},load());A.msg='';
 let open=false,tab='home',cur='',ask=false,busy=false,err='',del=false,say='';
@@ -65,7 +64,7 @@ const getJ=async p=>{const r=await gh(p,{raw:true});if(r.status===404)return nul
 async function pushDraft(){
   for(let k=0;k<2;k++){
     const g=await gh('settings.json');if(!g.ok&&g.status!==404)bad(g);
-    let sha,cfg={people:JSON.parse(JSON.stringify(BASE))};
+    let sha,cfg={people:{}};
     if(g.ok){sha=(await g.json()).sha;cfg=await getJ('settings.json')||cfg}
     for(const[id,d]of Object.entries(A.draft)){const p=cfg.people[id]=Object.assign({name:who(id).name,color:who(id).color},cfg.people[id],d);if(d.wl)p.lvRev=Math.max(p.lvRev||0,rec(id).lvRev||0)+1}
     const w=await gh('settings.json',{method:'PUT',body:JSON.stringify({message:'settings',content:b64(JSON.stringify(cfg,null,1)),sha})});
@@ -85,13 +84,13 @@ async function sync(){
     for(const f of await list('data')){const m=/^([a-z0-9-]+)-([a-z0-9]+)\.json$/.exec(f.name),d=m&&await getJ('data/'+f.name);if(d)(recs[m[1]]||=[]).push(d)}
     for(const f of await list('feedback')){const d=await getJ('feedback/'+f.name);if(d)fb[f.name.slice(0,-5)]=d}
     A.recs=recs;A.fb=fb;A.at=new Date().toLocaleString('ko-KR',{month:'long',day:'numeric',hour:'numeric',minute:'2-digit'});
-    A.msg=sent?'변경을 보냈어요. 각 휴대폰이 다음에 주고받을 때 적용돼요.':'최신 기록을 받았어요.';
+    A.msg=sent?'변경을 보냈어요. 학습자 휴대폰이 다음에 주고받을 때 적용돼요.':'최신 기록을 받았어요.';
     if(self.caches)caches.open('engadmin-app').then(c=>c.addAll(['./','index.html'].map(x=>new Request(x,{cache:'reload'})))).catch(()=>{});
   }catch(e){A.msg=e.message==='key'?'연결 키가 맞지 않아요. 키가 english-log 저장소용인지 확인해 주세요.':sent?'변경은 보냈지만 기록을 다 받지 못했어요.':'인터넷 문제로 주고받지 못했어요. 바꾼 내용은 이 휴대폰에 남아 있어요.'}
   busy=false;save();draw();
 }
-const ids=()=>[...new Set([...Object.keys(BASE),...Object.keys(A.people),...Object.keys(A.recs),...Object.keys(A.draft)])].filter(id=>!who(id).removed);
-const who=id=>Object.assign({name:arr(A.recs[id])[0]?.name||id,color:'#444b5d'},BASE[id],A.people[id],A.draft[id]);
+const ids=()=>[...new Set([...Object.keys(A.people),...Object.keys(A.recs),...Object.keys(A.draft)])].filter(id=>!who(id).removed);
+const who=id=>Object.assign({name:arr(A.recs[id])[0]?.name||id,color:arr(A.recs[id])[0]?.color||'#444b5d'},A.people[id],A.draft[id]);
 // 여러 기기에서 온 기록을 한 사람 것으로 합칩니다.
 function rec(id){
   const R=[...arr(A.recs[id])].sort((a,b)=>a.sentAt<b.sentAt?1:-1),x=R[0];if(!x)return{none:true,days:[],hist:[],notes:[],wrong:[],tests:[]};
@@ -105,9 +104,8 @@ const acc=h=>h.quizzes?Math.round((h.quizzes-arr(h.missed).length)/h.quizzes*100
 function pinV(){return head('매일 영어 관리')+`<main><p class="q">${A.pin?'비밀번호를 입력하세요':'관리자 비밀번호를 만드세요'}</p><p class="s">숫자 4자리예요.${A.pin?'':' 잊으면 찾을 수 없으니 꼭 적어 두세요.'}</p><form id="pf"><input id="pin" aria-label="비밀번호 4자리" type="${A.pin?'password':'text'}" inputmode="numeric" maxlength="4" autocomplete="off"><p class="no" role="alert">${esc(err)}</p><button class="go b">확인</button></form></main>`}
 function home(){
   const n=Object.keys(A.draft).length;
-  return head('매일 영어 관리',`<p>마지막으로 받은 때: ${esc(A.at||'아직 없음')}</p>`)+`<main>${ids().map(id=>{const p=who(id),r=rec(id),l=lv(id);return`<button class="person" style="background:${color(p.color)}" data-id="${esc(id)}"><b>${esc(p.name)}${reqOf(id)?'<br><i class="pill" style="font-style:normal">수준 변경 요청</i>':''}</b><span>${r.none?'아직 기록 없음':`${r.n}일 완료 · 연속 ${streak(r.days)}일`}<br>${wn(l.wl)}${l.wait?`<br>${l.wait}`:''}</span></button>`}).join('')}
+  return head('매일 영어 관리',`<p>마지막으로 받은 때: ${esc(A.at||'아직 없음')}</p>`)+`<main>${ids().map(id=>{const p=who(id),r=rec(id),l=lv(id);return`<button class="person" style="background:${color(p.color)}" data-id="${esc(id)}"><b>${esc(p.name)}${reqOf(id)?'<br><i class="pill" style="font-style:normal">수준 변경 요청</i>':''}</b><span>${r.none?'아직 기록 없음':`${r.n}일 완료 · 연속 ${streak(r.days)}일`}<br>${wn(l.wl)}${l.wait?`<br>${l.wait}`:''}</span></button>`}).join('')||'<p>아직 학습자가 없어요. 학습자가 앱에서 이름을 정하고 테스트한 뒤 주고받으면 여기에 나타나요.</p>'}
   <h2>Wi-Fi에서 주고받기</h2>${n?`<p><b>아직 보내지 않은 변경이 ${n}명 있어요.</b></p>`:''}${A.msg?`<p role="status">${esc(A.msg)}</p>`:''}${ask?'<div class="ex"><p><b>지금 Wi-Fi에 연결되어 있나요?</b></p><button class="go b" data-do="yes">네, 주고받기</button><button class="lite" data-do="no">아니요, 나중에</button></div>':`<button class="go b" data-do="sync" ${busy?'disabled':''}>${n?'변경 보내고 새로 받기':'최신 기록 받기'}</button>`}
-  <h2>사람 추가</h2><form id="af"><input id="nm" maxlength="10" autocomplete="off" aria-label="새로운 사람 이름" placeholder="이름이나 별명"><button class="lite">추가하기</button></form><p class="ok" role="status">${esc(say)}</p>
   <h2>연결 키</h2><p class="s">${A.key?'저장되어 있어요.':'GitHub에서 만든 키를 붙여 넣으세요.'} 이 휴대폰에만 저장돼요.</p><form id="kf"><input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="연결 키" placeholder="github_pat_…"><button class="lite">연결 키 저장</button></form>${A.key?'<button class="lite" data-do="delkey">연결 키 지우기</button>':''}
   <h2>잠금</h2><button class="lite" data-do="newpin">비밀번호 바꾸기</button><button class="lite" data-do="lock">잠그기</button></main>`;
 }
@@ -122,7 +120,7 @@ function one(){
   ${r.wrong.length?`<h2>다시 볼 문제</h2><div class="chips">${w.map(x=>`<span>${esc(x)}</span>`).join('')}</div>${g?`<p>문법 문제 ${g}개</p>`:''}`:''}
   ${f?`<h2>Claude의 점검 <span class="s">${esc(f.date)}</span></h2><div class="ex"><p>${esc(f.message)}</p></div>${arr(f.fixes).map(x=>`<div class="ex"><p>${esc(x.en)}</p><p><b>${esc(x.fixed)}</b></p><p class="s">${esc(x.why)}</p></div>`).join('')}`:''}
   ${r.notes.length?`<h2>영작과 일기</h2>${r.notes.slice(0,30).map(n=>`<div class="ex"><p class="s">${esc(n.day)}${n.ko?' · '+esc(n.ko):' · 한 줄 일기'}</p><p>${esc(n.en)}</p></div>`).join('')}`:''}
-  <h2>이름과 삭제</h2><form id="rf"><input id="rn" maxlength="10" value="${esc(p.name)}" aria-label="이름"><button class="lite">이름 바꾸기</button></form>${del?`<div class="ex"><p><b>${esc(p.name)}을(를) 모든 휴대폰에서 지울까요?</b></p><p class="s">보내면 각 휴대폰의 진도와 단어장이 지워지고 되돌릴 수 없어요. 저장소로 이미 보낸 기록은 남아요.</p><button class="lite" data-do="delyes">네, 지우기</button><button class="lite" data-do="delno">취소</button></div>`:'<button class="lite" data-do="del">이 사람 지우기</button>'}</main>`;
+  <h2>이름과 삭제</h2><p class="no" role="alert">${esc(say)}</p><form id="rf"><input id="rn" maxlength="10" value="${esc(p.name)}" aria-label="이름"><button class="lite">이름 바꾸기</button></form>${del?`<div class="ex"><p><b>${esc(p.name)}을(를) 학습 앱에서 지울까요?</b></p><p class="s">보내면 학습자 휴대폰의 진도와 단어장이 지워지고 되돌릴 수 없어요. 저장소로 이미 보낸 기록은 남아요.</p><button class="lite" data-do="delyes">네, 지우기</button><button class="lite" data-do="delno">취소</button></div>`:'<button class="lite" data-do="del">이 사람 지우기</button>'}</main>`;
 }
 function draw(){app.innerHTML=!open?pinV():tab==='one'&&cur?one():home()}
 const go=t=>{tab=t;del=false;draw();scrollTo(0,0)},edit=(id,o)=>{A.draft[id]={...A.draft[id],...o};A.msg='';save()};
@@ -132,9 +130,8 @@ app.addEventListener('change',e=>{if(e.target.id!=='wl'&&e.target.id!=='gl')retu
 app.addEventListener('submit',e=>{e.preventDefault();const v=x=>document.getElementById(x).value.trim(),t=e.target.id;
   if(t==='pf'){const x=v('pin');if(!/^\d{4}$/.test(x))err='숫자 4자리로 입력해 주세요.';else if(!A.pin||A.pin===x){A.pin=x;err='';open=true;tab='home';save()}else err='비밀번호가 맞지 않아요.'}
   if(t==='kf'){const x=v('key');if(!x)return;A.key=x;A.msg='연결 키를 저장했어요. 이제 주고받기를 누르세요.';save()}
-  if(t==='af'||t==='rf'){const x=v(t==='af'?'nm':'rn');if(!x)return;if(ids().some(i=>who(i).name===x&&(t==='af'||i!==cur)))say='같은 이름이 이미 있어요.';
-    else if(t==='af'){const C=['#7a3e00','#5b2a9d','#006272','#8a1c1c','#3d5a00','#444b5d'];edit('x-'+Math.random().toString(36).slice(2,8),{name:x,color:C[Math.max(0,ids().length-3)%C.length]});say=x+' 추가. 주고받기를 누르면 모든 휴대폰에 나타나요.'}
-    else edit(cur,{name:x})}
+  if(t==='rf'){const x=v('rn');if(!x)return;if(ids().some(i=>who(i).name===x&&i!==cur))say='같은 이름이 이미 있어요.';
+    else{say='';edit(cur,{name:x})}}
   draw()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&A.pin){open=false;draw()}});
 navigator.serviceWorker?.register('sw.js').catch(()=>{});draw();
