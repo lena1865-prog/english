@@ -221,7 +221,7 @@ const trm=t=>.9+t/400; // 훈련도: 0이면 -10%, 100이면 +15%
 function aidFor(S,i){ const n=S.cities[i].o; if(!n)return 0; let q=0; for(const e of adj[i]){ const m=S.cities[e.to].o; if(m===n)q+=total(S.cities[e.to].t)*.12*(tv(S,e.to,'fort',0,0,1)?2:1); else if(m&&pact(S,n,m).ally)q+=total(S.cities[e.to].t)*.18*(N[m].mods.aid||1) } return Math.round(q/100)*100 }
 
 const TAC={ charge:{name:'돌격',w:{inf:1,arc:.5,cav:1.5,nav:.9},beats:'volley'}, volley:{name:'사격',w:{inf:.6,arc:1.6,cav:.6,nav:1.1},beats:'phalanx'}, phalanx:{name:'방진',w:{inf:1.4,arc:.8,cav:.5,nav:.8},beats:'charge'} };
-const SA={ assault:{name:'총공격',desc:'성벽을 넘어 병력을 친다. 야습에 강하고 수성 사격에 약하다'}, engine:{name:'공성 병기',desc:'성벽을 허문다. 보수에 막히고 야습에 약하다'}, surround:{name:'포위',desc:'피해를 줄이며 적 사기를 말린다. 보급을 더 쓴다'} };
+const SA={ assault:{name:'총공격',desc:'성벽을 넘어 병력을 친다. 야습에 강하고 수성 사격에 약하다'}, engine:{name:'공성 병기',desc:'성벽을 허문다. 보수에 막히고 야습에 약하다'}, surround:{name:'포위',desc:'피해를 줄이며 적 사기를 말린다. 보급을 더 쓴다. 백성이 가장 많이 죽는다'} };
 const SD={ shoot:{name:'수성 사격',desc:'성벽에서 쏜다. 총공격에 강하다'}, repair:{name:'성벽 보수',desc:'성벽을 고치고 공성 병기를 막는다'}, sortie:{name:'야습',desc:'공성 병기와 포위를 깨뜨린다. 총공격에 약하다'} };
 function makeBattle(S,o){ // o:{att,from,to,t,sea}
   const c=S.cities[o.to],def=c.o,ter=DATA.cities[o.to].terrain,w=season(S)===3;
@@ -336,6 +336,7 @@ function step(S,B,at,dt,aS=false,dS=false){ // 한 합
     let pa=sidePow(S,B,'A'),pd=sidePow(S,B,'D'),nr=1; const qa=pa,qd=pd; if(B.live){ha=engage(S,B,'A',at);hd=engage(S,B,'D',dt);pa=ha.e*KS;pd=hd.e*KS;const P=squadPow(S,B,'A');nr=clamp(sum(live(B,'A').filter(s=>s.x>=3).map(s=>P[s.id]))/Math.max(1,qa)*1.5,0,1)} const wf=1+B.wall/75*B.wm,sg=M(S,B.att,'siege'); dd=0;da=0;
     if(at==='assault'){dd=pa*.12/wf*sg;da=pd*.1*(1+B.wall/200)}
     if(at==='engine'){const w=Math.min(B.wall,(11+7*clamp(qa/Math.max(qd,1)-1,0,2))*nr*sg*am*(dt==='repair'?.35:dt==='sortie'?.4:1));B.wall-=w;dd=pa*.025/Math.sqrt(wf);da=pd*.05;m.push(`성벽 -${Math.round(w)}`)}
+    B.dead=Math.min(.1,(B.dead||0)+DEAD[at]*(1.4-.8*Math.min(1,B.wall/100)));
     if(at==='surround'){dd=pa*.012;da=pd*.022;B.D.mor-=7*nr;B.sup-=.7}
     if(dt==='shoot'){da*=at==='assault'?1.3:1.1;if(at==='assault')res=-1}
     if(dt==='repair'){B.wall=Math.min(B.wall0,B.wall+5);da*=.6;if(at==='engine')res=-1}
@@ -362,6 +363,10 @@ function autoBattle(S,B){ while(!B.over)autoStep(S,B); return B }
 function winProb(S,o,n=30){ const s={...S,rng:(S.rng^0x5bd1e995)|0}; let w=0; for(let i=0;i<n;i++)if(autoBattle(s,makeBattle(s,o)).over.win==='a')w++; return w/n }
 function startAttack(S,o){ const A=S.cities[o.from]; A.did.atk=1; const w=take(S,o.att,'lead',true); o={...o,lead:w.id,t:{...o.t}}; if(o.sea){fit(S,o.from,o.t);o.ships=shipNeed(o.t);A.ships-=o.ships} for(const u of U){o.t[u]=Math.min(o.t[u]||0,A.t[u]-A.fresh[u]);A.t[u]-=o.t[u]} return makeBattle(S,o) }
 // 피난: 전투가 벌어진 성의 백성 일부가 길로 이어진 가까운 성으로 간다(야전 4%, 공성 8%, 함락 13%). 제 나라 성을 먼저 찾고, 공격한 나라와 싸우는 상대의 성으로는 가지 않는다
+// 공성전의 백성 사망: 한 합마다 총공격 0.6%, 공성 병기 0.4%, 포위(굶주림과 돌림병) 0.8%. 성벽이 낮을수록 늘고 합쳐서 10%까지. 함락되면 3%, 약탈하는 나라에는 5%가 더 죽는다
+const DEAD={assault:.006,engine:.004,surround:.008};
+function toll(S,B){ const c=S.cities[B.to],won=B.over.win==='a',p=(B.dead||0)+(won&&(B.dead||B.phase==='siege')?(N[B.att].mods.loot>1?.05:.03):0); if(p<=0)return 0; const q=c.pop*p; c.pop-=q; if(!won)c.order=clamp(c.order-p*80,0,100);
+  log(S,`${DATA.cities[B.to].name} 공성전으로 백성 ${Math.round(q*10)*100}명이 목숨을 잃었다.`,'war',[B.att,B.def].filter(Boolean)); return q }
 function flee(S,B){ const i=B.to,c=S.cities[i],won=B.over.win==='a',rate=won?.13:B.phase==='siege'||B.wall<B.wall0?.08:.04,foe=o=>o===B.att||B.def&&o&&o!==B.def&&atWar(S,o,B.def);
   let to=adj[i].filter(e=>!foe(S.cities[e.to].o)&&S.cities[e.to].o===B.def); if(!to.length)to=adj[i].filter(e=>!foe(S.cities[e.to].o)); if(!to.length)return null;
   const q=c.pop*rate,w=to.map(e=>S.cities[e.to].pop*(e.sea?.4:1)*(.5+S.cities[e.to].order/100)),W=sum(w),out=[]; c.pop-=q; S.ref??=[];
@@ -379,16 +384,16 @@ function applyBattle(S,B){ // 결과를 나라에 반영
     const back=B.def?adj[B.to].map(e=>e.to).filter(i=>S.cities[i].o===B.def).sort((x,y)=>S.cities[y].wall-S.cities[x].wall)[0]:null;
     if(back)for(const u of U){const q=Math.round(B.D.t[u]*.55);S.cities[back].t[u]+=q}
     loot+=c.pop*.45*(.4+c.comm/100)*(N[B.att].mods.loot||1); if(B.def)loot=Math.min(loot,S.nations[B.def].gold*.6+60);
-    if(isPort(B.to))c.ships=Math.round(ships(S,B.to)*.5+(B.ships||0)*.9); c.o=B.att; for(const u of U){c.t[u]=Math.round(B.A.t[u]*.97);c.fresh[u]=c.t[u]} c.order=B.def?32:40; c.pop*=.98; c.rec=99999;c.did={};c.train=B.A.tr;if(lose&&!/0$/.test(lose)&&rnd(S)<.12&&B.def){S.off[lose].n=B.att;S.off[lose].done=1;log(S,`${offName(lose)}이(가) 사로잡혀 ${an}을(를) 섬기게 되었다.`,'big',[B.att,B.def])}
+    if(isPort(B.to))c.ships=Math.round(ships(S,B.to)*.5+(B.ships||0)*.9); c.o=B.att; for(const u of U){c.t[u]=Math.round(B.A.t[u]*.97);c.fresh[u]=c.t[u]} c.order=B.def?32:40; c.rec=99999;c.did={};c.train=B.A.tr;if(lose&&!/0$/.test(lose)&&rnd(S)<.12&&B.def){S.off[lose].n=B.att;S.off[lose].done=1;log(S,`${offName(lose)}이(가) 사로잡혀 ${an}을(를) 섬기게 되었다.`,'big',[B.att,B.def])}
     for(const k of['agri','comm','craft','cul'])c[k]=Math.max(4,c[k]*.9);
     log(S,`${an}이(가) ${dn}의 ${nm}을(를) 점령했다.`,'war',[B.att,B.def]);
     if(B.def){const p=pact(S,B.att,B.def);p.took=p.took||{};p.took[B.att]=(p.took[B.att]||0)+1}
     if(B.def)checkDead(S,B.def,B.att);
   } else { const f=S.cities[B.from]; const keep=B.over.why.includes('무너')?.7:.92; if(f.o===B.att&&B.ships)f.ships=ships(S,B.from)+Math.round(B.ships*(keep<.8?.6:.85)); if(f.o===B.att)for(const u of U){const q=Math.round(B.A.t[u]*keep);f.t[u]+=q;f.fresh[u]+=q} for(const u of U)c.t[u]=B.D.t[u];
     log(S,`${dn}이(가) ${nm}에서 ${an}의 공격을 막아 냈다.`,'war',[B.att,B.def]) }
-  const ref=flee(S,B); loot=Math.round(loot); S.nations[B.att].gold+=loot; if(B.def)S.nations[B.def].gold=Math.max(0,S.nations[B.def].gold-loot);
+  const dead=toll(S,B),ref=flee(S,B); loot=Math.round(loot); S.nations[B.att].gold+=loot; if(B.def)S.nations[B.def].gold=Math.max(0,S.nations[B.def].gold-loot);
   if(B.def)addRel(S,B.att,B.def,-6);
-  pc={}; return{lossA,lossD,loot,ref} }
+  pc={}; return{lossA,lossD,loot,ref,dead} }
 function checkDead(S,n,by){ const o=own(S,n); if(o.length){ if(S.cities[S.nations[n].cap].o!==n){ S.nations[n].cap=o.sort((a,b)=>S.cities[b].pop-S.cities[a].pop)[0]; for(const i of o)S.cities[i].order=clamp(S.cities[i].order-8,0,100); log(S,`${N[n].name}이(가) 도읍을 ${DATA.cities[S.nations[n].cap].name}(으)로 옮겼다.`,'big',[n]) } return }
   S.nations[n].alive=false; if(by)for(const i in S.off)if(S.off[i].n===n)S.off[i].n=by; for(const m of NI)if(m!==n)S.pact[key(n,m)]={}; log(S,`${N[n].name}이(가) 멸망했다.`,'big',[n,by]); if(n===S.me)S.over={type:'lose',text:'나라가 멸망했습니다.'} }
 
