@@ -4,6 +4,7 @@
 
 - `data.js` 나라 특성, 성 104개와 도시 특성(`traits`)·적성(`grade`), 교역품, 국책, 역사 사건, 컴퓨터 나라가 따르는 역사 속 원정(`campaigns`). 수치 조정은 여기서
 - `officers.js` 장수. 이름과 행적은 사료를 따르되 능력치와 활동 시기 일부는 게임용 추정치다
+- 장수의 부상과 죽음은 `engine.js`의 `fates`, `die`(임금이면 `heir`가 뒤를 잇는다), 새 장수는 `arrive`, `rise`. 사서에 없는 인물은 소개에 ‘가상 인물’이라고 적는다
 - `engine.js` 규칙(내정·무역·외교·전투·AI), 화면과 무관
 - `ui.js`, `style.css` 화면. 전투의 육각형 판도 여기서 그린다
 - `terrain.js` 성터 104곳 둘레의 실제 지형. `tools/render-terrain.py`가 만들고 첫 전투 전에 불러온다. 고도: AWS Terrain Tiles(SRTM 등), 땅 덮임: © ESA WorldCover 2021 (Copernicus Sentinel, CC BY 4.0). 오늘날의 땅이라 댐 호수나 바뀐 물길이 섞여 있다
