@@ -6,9 +6,10 @@
 - `officers.js` 장수. 이름과 행적은 사료를 따르되 능력치와 활동 시기 일부는 게임용 추정치다
 - `engine.js` 규칙(내정·무역·외교·전투·AI), 화면과 무관
 - `ui.js`, `style.css` 화면
+- `battle3d.js` 3D 전투 장면. `castle.js`의 성 모델과 `lib/three.min.js`(three.js r160, MIT)를 쓴다. WebGL이 없으면 `ui.js`의 그림 장면이 나온다
 - `map.js` 자동 생성된 지도. 성의 위치를 바꾸면 `tools/build-map.js`로 다시 만든다 (해안선·강: Natural Earth, 퍼블릭 도메인)
 - `routes.js` 자동 생성된 도로와 바닷길 모양 (`tools/render-routes.py`)
-- `img/` 지도(`tools/render-map.py`)와 성 그림(`tools/castle.js`, `tools/render-castles.js`, three.js). 고도 자료: AWS Terrain Tiles(Mapzen, SRTM, GMTED2010, ETOPO1)
+- `img/` 지도(`tools/render-map.py`)와 성 그림(`castle.js`의 3D 모델을 `tools/render-castles.js`로 찍은 것). 고도 자료: AWS Terrain Tiles(Mapzen, SRTM, GMTED2010, ETOPO1)
 - `tools/sim.js` 균형 점검: `node tools/sim.js 8`. 480년에 역사와 같은 성의 비율도 나온다. `PASSIVE=1`은 플레이어가 내정만 할 때, `V=1`은 어긋난 성 목록
 
 이름이 분명하지 않은 440년의 성은 가장 널리 알려진 이름을 썼고, 인구·병력·개발도는 사료가 아니라 게임용 수치다.

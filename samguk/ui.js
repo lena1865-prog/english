@@ -228,17 +228,26 @@ function battle(B){ return new Promise(done=>{ const me=B.att===S.me?'A':'D',att
     else if(!B.phase)c=`<p><b>${N[B.att].name}</b>의 군대 ${f(G.total(B.A.t))}명이 ${nm(B.to)}에 이르렀다. 성벽 ${Math.round(B.wall)}.</p><div class="tacs" style="grid-template-columns:1fr 1fr"><button data-x="field"><b>나가서 싸운다</b><small>성벽 없이 맞붙는다. 밀리면 성으로 물러난다</small></button><button data-x="siege"><b>성을 지킨다</b><small>성벽에 기대어 적의 군량이 떨어지기를 기다린다</small></button></div><button data-x="auto">부관에게 전투를 맡기기</button>`;
     else{ const set=B.phase==='field'?G.TAC:att?G.SA:G.SD,hs=B.phase==='field'?G.TAC:att?G.SD:G.SA,h=hs[B.hint[att?'d':'a']];
       c=`<p>정탐: 적이 <b style="color:var(--warn)">${h.name}</b> 준비를 하는 듯하다. <small>믿을 만함 ${Math.round(G.insight(S,B,me)*100)}%</small></p><div class="tacs">${Object.entries(set).map(([k,t])=>`<button data-t="${k}"><b>${t.name}</b><small>${t.desc||{charge:'사격을 이긴다. 기병이 강하다',volley:'방진을 이긴다. 궁병이 강하다',phalanx:'돌격을 이긴다. 보병이 강하다'}[k]}</small></button>`).join('')}</div><div class="row"><button data-x="sp" class="${sp?'on':''}" aria-pressed="${sp}" ${G.canSp(S,B,me)?'':'disabled'} title="${n.desc}">비기: ${n.name}${B[me].sp?'':' (씀)'}</button>${B.duel&&B.phase==='field'?`<button data-x="duel">일기토 <small>승산 ${Math.round(G.duelP(S,B,me)*100)}%</small></button>`:''}<button data-x="auto">부관에게 맡기기</button>${att?'<button data-x="retreat">물러나기</button>':''}<small style="flex:1 1 220px">${G.canSp(S,B,me)?n.desc:B[me].sp?'비기는 야전에서만 쓸 수 있다':''}</small></div>` }
-    v.innerHTML=`<div class="sides"><div>${col('A')}</div><div class="mid"><b>${B.phase==='siege'?'공성전':B.phase==='field'?'야전':'적군 접근'}</b><br><small>${nm(B.to)}, ${D.terrain[B.ter].name}<br>${B.phase?`${B.round}합, 공격군 보급 ${Math.max(0,Math.ceil(B.sup))}합`:''}<br>성벽 ${Math.round(B.wall)}</small></div><div>${col('D')}</div></div><div class="scene"><svg class="bg" role="img" aria-label="전투 장면"></svg></div><div class="ctl"><div class="msg">${last?last.m.map(esc).join('<br>'):''}</div>${c}</div>`;
-    const r=v.querySelector('.scene').getBoundingClientRect(),g=v.querySelector('.bg'),W=Math.max(320,r.width),H=Math.max(150,r.height); g.setAttribute('viewBox',`0 0 ${W} ${H}`);g.innerHTML=scene(B,W,H) };
+    if(!v.firstChild)v.innerHTML='<div class="scene"></div><div class="sides"></div><div class="shout" aria-hidden="true"></div><div class="ctl"></div>';
+    v.children[1].innerHTML=`<div>${col('A')}</div><div class="mid"><b>${B.phase==='siege'?'공성전':B.phase==='field'?'야전':'적군 접근'}</b><br><small>${nm(B.to)}, ${D.terrain[B.ter].name}<br>${B.phase?`${B.round}합, 공격군 보급 ${Math.max(0,Math.ceil(B.sup))}합`:''}<br>성벽 ${Math.round(B.wall)}</small></div><div>${col('D')}</div>`;
+    v.children[3].innerHTML=`<div class="msg">${last?last.m.map(x=>esc(J(x))).join('<br>'):''}</div>${c}`; paint3() };
+  // 3D 장면. 불러오는 동안과 쓸 수 없는 기기에서는 그림으로 보여 준다
+  let g3=null,flat=true,closed=false; const box=v3=>v3.getBoundingClientRect().height;
+  const paint3=()=>{ const h=v.children[0]; if(g3){g3.pad(box(v.children[1]),box(v.children[3]));return} if(!flat)return; const r=h.getBoundingClientRect(),W=Math.max(320,r.width),H=Math.max(150,r.height); h.innerHTML=`<svg class="bg" viewBox="0 0 ${W} ${H}" role="img" aria-label="전투 장면">${scene(B,W,H)}</svg>` };
+  const boot3=async()=>{ const h=v.children[0],o=n=>({n,c:n?N[n].color:'#8b958f',ch:n?N[n].seal:nm(B.to)[0]}); h.innerHTML='<p class="wait">전장을 펼치는 중</p>'; try{ const g=await BATTLE3D.open(h,{city:B.to,data:{...D.cities[B.to],wall:B.wall0},winter:[12,1,2].includes(G.month(S)),A:o(B.att),D:o(B.def)}); if(closed)return g.close(); h.querySelector('.wait')?.remove(); g3=g;g.start(B);window.__b3=g;paint3() }catch(e){ console.warn('3D 장면을 열지 못해 그림으로 보여 줍니다:',e); flat=true;v.classList.add('flat');if(!closed)paint3() } };
+  const shout=(...l)=>{ const s=v.children[2];s.innerHTML=l.filter(Boolean).map((x,i)=>`<b class="${x[1]||''}">${esc(x[0])}</b>`).join('');s.classList.remove('on');void s.offsetWidth;s.classList.add('on') };
+  const act=(f,e={})=>{ const p=B.phase,w=B.wall,sA=B.A.sp,sD=B.D.sp,ps=B.phase==='field'; f(); const q={...e,phase:p,wall0:B.wall0,wall1:B.wall,sA:sA&&!B.A.sp,sD:sD&&!B.D.sp}; chk(); g3?.act(q,B);
+    const T=ps?[G.TAC,G.TAC]:[G.SA,G.SD]; if(!e.auto&&e.at!=='retreat')shout(q.sA&&[N[B.att].special.name+'!','sp'],q.sD&&[N[B.def].special.name+'!','sp'],[`${T[0][e.at].name} 대 ${T[1][e.dt].name}`]) };
   const chk=()=>{ if(B.over&&!res)res=G.applyBattle(S,B); draw() };
   v.onclick=e=>{ const b=e.target.closest('button'); if(!b||b.disabled)return; const x=b.dataset.x,t=b.dataset.t;
-    if(x==='end'){v.remove();return done()} if(x==='sp'){sp=!sp;return draw()} if(x==='field'||x==='siege'){G.setPhase(S,B,x);return draw()}
-    if(x==='duel'){G.duel(S,B,me);return chk()} if(x==='auto'){G.autoBattle(S,B);return chk()} if(x==='retreat'){G.step(S,B,'retreat');return chk()}
-    if(t){ const o=B.plan[att?'d':'a'],os=G.aiSp(S,B,foe); att?G.step(S,B,t,o,sp,os):G.step(S,B,o,t,os,sp); sp=false; chk() } };
-  draw() }) }
+    if(x==='end'){closed=true;g3?.close();v.remove();return done()} if(x==='sp'){sp=!sp;return draw()} if(x==='field'||x==='siege'){G.setPhase(S,B,x);draw();return g3?.phase(B)}
+    if(x==='duel'){const w=G.duel(S,B,me);chk();shout(['일기토','sp'],[`${G.offName(B.A.off)} 대 ${G.offName(B.D.off)}`]);return g3?.duel(w,B)} if(x==='auto')return act(()=>G.autoBattle(S,B),{auto:1}); if(x==='retreat')return act(()=>G.step(S,B,'retreat'),{at:'retreat'})
+    if(t){ const o=B.plan[att?'d':'a'],os=G.aiSp(S,B,foe); const u=sp;sp=false;act(()=>att?G.step(S,B,t,o,u,os):G.step(S,B,o,t,os,u),{at:att?t:o,dt:att?o:t}) } };
+  flat=false;draw();boot3() }) }
 
 // ---------- 시작 ----------
 const boot=d=>{ if(d?.S){try{localStorage.setItem(KEY,d.S)}catch{} S=JSON.parse(d.S);enter()}else title() };
 window.claude?.hot?.snapshot?.(()=>({S:S?saved:null})); if(window.claude?.hot?.ready)window.claude.hot.ready(boot);else boot(window.claude?.hot?.data);
+setTimeout(()=>BATTLE3D.load().catch(()=>{}),2500); // 첫 전투가 바로 열리게 미리 불러 둔다
 window.__ui={get S(){return S},get busy(){return busy}};
 }

@@ -1,9 +1,9 @@
-// 성 그림(img/c: 봄~가을, img/w: 겨울)과 지도 아이콘(img/icons.webp)을 만든다. 필요: three@0.160, playwright, python3 + pillow
-// 실행: node render-castles.js <three를 설치한 폴더> <성 id,성 id… | icons | all> [몫/개수]
+// 성 그림(img/c: 봄~가을, img/w: 겨울)과 지도 아이콘(img/icons.webp)을 만든다. 필요: playwright, python3 + pillow
+// 실행: node render-castles.js <임시 폴더> <성 id,성 id… | icons | all> [몫/개수]
 const http=require('http'),fs=require('fs'),path=require('path'),{chromium}=require('playwright'),{execFileSync}=require('child_process'),D=require('../data.js');
-const mod=path.resolve(process.argv[2])+'/node_modules/three/',what=process.argv[3]||'all',[pi,pn]=(process.argv[4]||'0/1').split('/').map(Number),img=path.join(__dirname,'../img'),tmp=fs.mkdtempSync(path.join(process.argv[2],'castle-'));
-const F={'/castle.js':path.join(__dirname,'castle.js'),'/three.js':mod+'build/three.module.js','/utils.js':mod+'examples/jsm/utils/BufferGeometryUtils.js'};
-const srv=http.createServer((q,r)=>{if(F[q.url]){r.setHeader('content-type','text/javascript');return r.end(fs.readFileSync(F[q.url]))}r.setHeader('content-type','text/html');r.end('<meta charset=utf-8><script type=importmap>{"imports":{"three":"/three.js","utils":"/utils.js"}}</script><script type=module>import*as c from"/castle.js";window.C=c</script>')}).listen(0,async()=>{
+const what=process.argv[3]||'all',[pi,pn]=(process.argv[4]||'0/1').split('/').map(Number),img=path.join(__dirname,'../img'),tmp=fs.mkdtempSync(path.join(process.argv[2],'castle-'));
+const F={'/castle.js':path.join(__dirname,'../castle.js'),'/three.js':path.join(__dirname,'../lib/three.min.js')};
+const srv=http.createServer((q,r)=>{if(F[q.url]){r.setHeader('content-type','text/javascript');return r.end(fs.readFileSync(F[q.url]))}r.setHeader('content-type','text/html');r.end('<meta charset=utf-8><script src="/three.js"></script><script src="/castle.js"></script><script>window.C=CASTLE3D</script>')}).listen(0,async()=>{
   const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}),p=await b.newPage();p.on('pageerror',e=>console.log('ERR',e.message));await p.goto('http://localhost:'+srv.address().port);await p.waitForFunction('window.C',null,{timeout:15000});
   const save=(u,f)=>fs.writeFileSync(path.join(tmp,f),Buffer.from(u.split(',')[1],'base64')),py=s=>execFileSync('python3',['-c','import glob,os\nfrom PIL import Image\n'+s]);
   if(what==='icons'){for(const[i,s]of['gog','bae','sil','gay','wae','wei','song','rou','tribe'].entries())for(const t of[0,1,2])save(await p.evaluate(([s,t])=>C.icon(s,t),[s,t]),`${t}_${i}.png`);py(`o=Image.new('RGBA',(1296,432))\nfor t in range(3):\n for i in range(9):o.paste(Image.open('${tmp}/%d_%d.png'%(t,i)).resize((144,144),Image.LANCZOS),(i*144,t*144))\no.save('${img}/icons.webp',quality=90,method=6)`)}
