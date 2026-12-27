@@ -5,7 +5,7 @@
 - `data.js` 나라 특성, 성 104개와 도시 특성(`traits`)·적성(`grade`), 교역품, 국책, 역사 사건, 컴퓨터 나라가 따르는 역사 속 원정(`campaigns`). 수치 조정은 여기서
 - `officers.js` 장수. 이름과 행적은 사료를 따르되 능력치와 활동 시기 일부는 게임용 추정치다
 - `engine.js` 규칙(내정·무역·외교·전투·AI), 화면과 무관
-- `ui.js`, `style.css` 화면
+- `ui.js`, `style.css` 화면. 전투 전 부대 배치판도 여기 있고, 배치 규칙은 `engine.js`의 `FORMS`, `FIT`, `depEff`
 - `battle3d.js` 3D 전투 장면. `castle.js`의 성 모델과 `lib/three.min.js`(three.js r160, MIT)를 쓴다. WebGL이 없으면 `ui.js`의 그림 장면이 나온다
 - `map.js` 자동 생성된 지도. 성의 위치를 바꾸면 `tools/build-map.js`로 다시 만든다 (해안선·강: Natural Earth, 퍼블릭 도메인)
 - `routes.js` 자동 생성된 도로와 바닷길 모양 (`tools/render-routes.py`)
