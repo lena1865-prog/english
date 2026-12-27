@@ -153,7 +153,7 @@ function budget(S,n,s=month(S)-1){ const o=own(S,n), r={gold:0,grain:0,iron:0,tr
 const customs=(S,m)=>(8+Math.min(own(S,m).length,20))/3; // 교역국에서 들어오는 관세(달마다)
 const tribute=(S,n)=>.12*sum(own(S,n).map(i=>cityIncome(S,i).gold));
 const maxAide=(S,n)=>1+Math.floor(own(S,n).length/6)+(has(S,n,'taehak')?1:0)+(has(S,n,'u_sil')?1:0)+[0,0,0,1,2][cultureLv(S,n)];
-function refresh(S,n){ for(const id of active(S,n))S.off[id].done=0; S.nations[n].aide=maxAide(S,n); S.nations[n].dip={}; count(S,n); S.nations[n].cap2={}; S.nations[n].mkt=0; for(const i of own(S,n)){S.cities[i].fresh={inf:0,arc:0,cav:0,nav:0};S.cities[i].rec=0;S.cities[i].did={}} }
+function refresh(S,n){ for(const id of active(S,n))S.off[id].done=0; S.nations[n].aide=maxAide(S,n); S.nations[n].dip={}; count(S,n); S.nations[n].cap2={}; S.nations[n].mkt=0; for(const i of own(S,n)){if(S.cities[i].yard){S.cities[i].ships=ships(S,i)+S.cities[i].yard;S.cities[i].yard=0}S.cities[i].fresh={inf:0,arc:0,cav:0,nav:0};S.cities[i].rec=0;S.cities[i].did={}} }
 
 // ---- 내정 ----
 const workCost=(S,n,w)=>Math.round(DATA.works[w].gold*(using(S,n,'tea')?.9:1));
@@ -169,13 +169,14 @@ const SHARE=.6;
 function groups(S,n,mode){ const o=own(S,n),src=mode==='kind'?Object.entries(DATA.kinds).map(([k,t])=>[k,o.filter(i=>t.includes(tr(i)))]):Object.entries(DATA.regions).map(([k,l])=>[k,l.filter(i=>S.cities[i].o===n)]); return src.filter(g=>g[1].length).map(([id,cities])=>({id,cities})).sort((a,b)=>sum(b.cities.map(i=>S.cities[i].pop))-sum(a.cities.map(i=>S.cities[i].pop))) }
 const polOf=(S,n,id)=>S.nations[n].pol?.[id]||'trait';
 function polPlan(S,n,g,keep=0){ const p=polOf(S,n,g.id),a=S.nations[n],k=g.cities.length>1?SHARE:1,items=[]; if(p==='none')return{p,items,gold:0,iron:0,key:null};
-  for(const i of g.cities){ const c=S.cities[i],ok=w=>!c.did[w]&&c[w]<capOf(i,w); let w=p; if(c.order<45&&ok('order')&&p!=='rec')w='order'; else if(p==='trait'){w=DATA.traits[tr(i)].key;if(!ok(w))w=['agri','comm','craft','cul'].filter(ok).sort((x,y)=>c[x]/capOf(i,x)-c[y]/capOf(i,y))[0]} else if(p==='bal')w=['agri','comm','craft','cul'].filter(ok).sort((x,y)=>c[x]/capOf(i,x)-c[y]/capOf(i,y))[0]; else if(p==='def')w=!ok('train')||ok('wall')&&c.wall<capOf(i,'wall')*.85&&c.wall-20<c.train?'wall':'train';
+  for(const i of g.cities){ const c=S.cities[i],ok=w=>!c.did[w]&&c[w]<capOf(i,w); let w=p; if(c.order<45&&ok('order')&&p!=='rec'&&p!=='ship')w='order'; else if(p==='trait'){w=DATA.traits[tr(i)].key;if(!ok(w))w=['agri','comm','craft','cul'].filter(ok).sort((x,y)=>c[x]/capOf(i,x)-c[y]/capOf(i,y))[0]} else if(p==='bal')w=['agri','comm','craft','cul'].filter(ok).sort((x,y)=>c[x]/capOf(i,x)-c[y]/capOf(i,y))[0]; else if(p==='def')w=!ok('train')||ok('wall')&&c.wall<capOf(i,'wall')*.85&&c.wall-20<c.train?'wall':'train';
+    if(p==='ship'){ const k=shipCost(S,n),q=shipMax(S,i); if(isPort(i)&&c.craft>=YARD&&!c.did.ship)items.push({i,w:'ship',v:q,gold:q*k.gold,iron:q*k.iron}); continue }
     if(p==='rec'){ if(c.did.rec)continue; const T=total(c.t)||1,want={inf:.5,arc:.3,cav:N[n].mods.cavCost?.5:.2},u=Object.keys(want).sort((x,y)=>c.t[x]/T/want[x]-c.t[y]/T/want[y])[0],q=Math.floor(recruitMax(S,i)*SHARE/100)*100,uc=unitCost(S,n,u,i); if(q>=100)items.push({i,w:'rec',u,v:q,gold:Math.round(uc.gold*q/1000),iron:Math.round(uc.iron*q/1000)}) }
     else if(w&&ok(w))items.push({i,w,gold:Math.round(workCost(S,n,w)*k)}) }
-  const key=p==='rec'?'cha':items.length?WK[items.map(x=>x.w).sort((x,y)=>items.filter(o=>o.w===y).length-items.filter(o=>o.w===x).length)[0]]:null; let gold=a.gold-keep,iron=a.iron; const out=[]; for(const x of items.sort((x,y)=>S.cities[y.i].pop-S.cities[x.i].pop))if(x.gold<=gold&&(x.iron||0)<=iron){gold-=x.gold;iron-=x.iron||0;out.push(x)}
-  const id=key?best(S,n,key):null; for(const x of out)if(x.w!=='rec')x.v=Math.max(1,Math.round(workGain(S,x.i,x.w,stat(S,id,WK[x.w]))*k)); return{p,items:out,short:items.length-out.length,gold:sum(out.map(x=>x.gold)),iron:sum(out.map(x=>x.iron||0)),key,who:id} }
+  const key=p==='rec'?'cha':p==='ship'?'pol':items.length?WK[items.map(x=>x.w).sort((x,y)=>items.filter(o=>o.w===y).length-items.filter(o=>o.w===x).length)[0]]:null; let gold=a.gold-keep,iron=a.iron; const out=[]; for(const x of items.sort((x,y)=>S.cities[y.i].pop-S.cities[x.i].pop))if(x.gold<=gold&&(x.iron||0)<=iron){gold-=x.gold;iron-=x.iron||0;out.push(x)}
+  const id=key?best(S,n,key):null; for(const x of out)if(x.w!=='rec'&&x.w!=='ship')x.v=Math.max(1,Math.round(workGain(S,x.i,x.w,stat(S,id,WK[x.w]))*k)); return{p,items:out,short:items.length-out.length,gold:sum(out.map(x=>x.gold)),iron:sum(out.map(x=>x.iron||0)),key,who:id} }
 function polRun(S,n,g,keep=0){ const a=S.nations[n]; if(a.cmd<1)return'움직일 장수가 없습니다'; const P=polPlan(S,n,g,keep); if(!P.items.length)return P.short?'금이나 철이 모자랍니다':'이 묶음에서 이번 달에 할 일이 없습니다'; const o=take(S,n,P.key);
-  for(const x of P.items){ if(x.w==='rec'){recruit(S,x.i,x.u,x.v,true);continue} const c=S.cities[x.i],L=tLv(S,x.i); a.gold-=x.gold;c[x.w]=Math.min(capOf(x.i,x.w),c[x.w]+x.v);c.did[x.w]=1; if(tLv(S,x.i)>L)log(S,`${DATA.cities[x.i].name}이(가) ${DATA.traits[tr(x.i)].name} ${L+1}단계로 발전했다.`,'up',[n]) }
+  for(const x of P.items){ if(x.w==='rec'){recruit(S,x.i,x.u,x.v,true);continue} if(x.w==='ship'){shipyard(S,x.i,x.v,true);continue} const c=S.cities[x.i],L=tLv(S,x.i); a.gold-=x.gold;c[x.w]=Math.min(capOf(x.i,x.w),c[x.w]+x.v);c.did[x.w]=1; if(tLv(S,x.i)>L)log(S,`${DATA.cities[x.i].name}이(가) ${DATA.traits[tr(x.i)].name} ${L+1}단계로 발전했다.`,'up',[n]) }
   return{who:o.name,n:P.items.length,gold:P.gold,rec:P.p==='rec'?sum(P.items.map(x=>x.v)):0} }
 function polAll(S,n,keep=150){ const r=[]; for(const g of groups(S,n,S.nations[n].grp)){ if(S.nations[n].cmd<1)break; const x=polRun(S,n,g,keep); if(typeof x!=='string')r.push({id:g.id,...x}) } return r }
 const unitCost=(S,n,u,i)=>({gold:DATA.units[u].gold*(u==='cav'&&i?1-tv(S,i,'horse',.2,.35,.5):1)*(u==='cav'?(N[n].mods.cavCost||1)*(using(S,n,'horse')?.75:1):1),iron:DATA.units[u].iron*(i?1-tv(S,i,'mine',0,.3,.6):1)});
@@ -190,8 +191,17 @@ function reform(S,n,r){ const a=S.nations[n],k=reformCost(S,n); if(a.ref.include
   log(S,`${N[n].name}이(가) 국책 '${reformList(n)[r].name}'을(를) 시행했다.`,'',[n]); return true }
 
 // ---- 군사 ----
+// ---- 배 ---- 바닷길로 군사를 보내려면 떠나는 항구에 배가 있어야 한다. 한 척에 100명, 수군은 저마다 제 배를 탄다
+const LOAD=100,YARD=25,isPort=i=>adj[i].some(e=>e.sea);
+const ships=(S,i)=>S.cities[i].ships??=isPort(i)?10+(DATA.cities[i].trait==='naval'?25:DATA.cities[i].trait==='port'?15:0)+(N[DATA.cities[i].o]?.mods.sea?15:0):0;
+const shipNeed=t=>Math.ceil(Math.max(0,total(t)-(t.nav||0))/LOAD);
+const shipCost=(S,n)=>({gold:N[n].mods.sea?2:3,iron:1});
+const shipMax=(S,i)=>Math.floor((10+S.cities[i].craft*.4)*(DATA.cities[i].trait==='naval'?1.5:1));
+function shipyard(S,i,q,led=false){ const c=S.cities[i],a=S.nations[c.o],k=shipCost(S,c.o); if(!isPort(i))return'바닷길이 없는 성에서는 배를 짓지 못합니다'; if(c.craft<YARD)return`조선소를 열려면 공업이 ${YARD} 이상이어야 합니다`; if(c.did.ship)return'이 성에서는 이번 달에 이미 배를 짓고 있습니다'; if(!led&&a.cmd<1)return'움직일 장수가 없습니다'; q=Math.min(Math.floor(q),shipMax(S,i)); if(q<1||a.gold<q*k.gold||a.iron<q*k.iron)return'금이나 철이 모자랍니다'; if(!led)take(S,c.o,'pol'); a.gold-=q*k.gold;a.iron-=q*k.iron;ships(S,i);c.yard=(c.yard||0)+q;c.did.ship=1; return q }
+function fit(S,i,t){ // 실을 수 있는 만큼만 태운다
+  const m=ships(S,i)*LOAD,q=total(t)-(t.nav||0); if(q>m)for(const u of U)if(u!=='nav')t[u]=Math.floor((t[u]||0)*m/q/100)*100; return t }
 const avail=(S,i)=>{ const c=S.cities[i],r={}; for(const u of U)r[u]=Math.max(0,c.t[u]-c.fresh[u]); return r };
-function move(S,a,b,t){ const A=S.cities[a],B=S.cities[b],T=total(B.t),Q=sum(U.map(u=>Math.min(t[u]||0,A.t[u]-A.fresh[u]))); if(!Q)return; B.train=(B.train*T+A.train*Q)/(T+Q);A.did.move=1; for(const u of U){const q=Math.min(t[u]||0,A.t[u]-A.fresh[u]);A.t[u]-=q;B.t[u]+=q;B.fresh[u]+=q} }
+function move(S,a,b,t){ const A=S.cities[a],B=S.cities[b]; if(adj[a].find(e=>e.to===b)?.sea){t=fit(S,a,{...t});const q=shipNeed(t);ships(S,b);A.ships-=q;B.ships+=q} const T=total(B.t),Q=sum(U.map(u=>Math.min(t[u]||0,A.t[u]-A.fresh[u]))); if(!Q)return; B.train=(B.train*T+A.train*Q)/(T+Q);A.did.move=1; for(const u of U){const q=Math.min(t[u]||0,A.t[u]-A.fresh[u]);A.t[u]-=q;B.t[u]+=q;B.fresh[u]+=q} }
 const unitPow=(S,n,u,ter)=>DATA.units[u].base*DATA.terrain[ter][u]*M(S,n,u);
 const power=(S,n,t,ter)=>sum(U.map(u=>t[u]*unitPow(S,n,u,ter)));
 const cityPow=(S,i,t)=>{const T=total(t)||1;return 1+tv(S,i,'front',.05,.1,.16)+(t.cav/T)*tv(S,i,'horse',.05,.1,.18)*1.5+(t.nav/T)*tv(S,i,'naval',.1,.2,.35)};
@@ -212,28 +222,82 @@ function makeBattle(S,o){ // o:{att,from,to,t,sea}
   return{ ...o,def,ter,wm:wallMul(S,o.to),duel:!!(o.lead&&dl),hurt:[],round:1,phase:null,wall:c.wall,wall0:c.wall,sup,sup0:sup,loot:0,seaMul:o.sea&&!M(S,o.att,'sea')&&!tv(S,o.from,'naval',0,1,1)?.72+.28*navs:1,
     A:{t:{...o.t},t0:{...o.t},mor:82,sp:true,off:o.lead||null,cp:surge(S,o.att,o.to)*cityPow(S,o.from,o.t)*(N[o.att].mods.attack||1),tr:S.cities[o.from].train}, D:{t:{...c.t},t0:{...c.t},mor:66+c.order/6,sp:true,off:dl,cp:cityPow(S,o.to,c.t),tr:c.train}, aid:aidFor(S,o.to), aid0:0, over:null, plan:null, msgs:[] } }
 function sidePow(S,B,k){ const s=B[k],n=k==='A'?B.att:B.def; let p=0; for(const u of U)p+=s.t[u]*unitPow(S,n,u,B.ter)*(B.phase==='siege'?(k==='A'?{inf:1,arc:1,cav:.55,nav:.9}:{inf:1.05,arc:1.2,cav:.6,nav:.9})[u]:1);
-  if(k==='D'){p=(p+B.aid)*M(S,n,'defend')} else {p*=B.seaMul*(has(S,n,'u_gog')?1.12:1)} return p*(.55+.45*s.mor/100)*(.82+(s.off?stat(S,s.off,'lead'):45)/333)*trm(s.tr)*s.cp*(s.dm||1) }
+  if(k==='D'){p=(p+B.aid)*M(S,n,'defend')} else {p*=B.seaMul*(has(S,n,'u_gog')?1.12:1)} return p*(.55+.45*s.mor/100)*(.82+(s.off?stat(S,s.off,'lead'):45)/333)*trm(s.tr)*s.cp }
 function wpow(S,B,k,tac){ const s=B[k],n=k==='A'?B.att:B.def; let a=0,b=0; for(const u of U){const q=s.t[u]*unitPow(S,n,u,B.ter);a+=q*TAC[tac].w[u];b+=q} return sidePow(S,B,k)*(b?a/b:0) }
-function setPhase(S,B,f){ B.phase=f; if(B.aid0===0)B.aid0=B.aid; lineup(S,B); plan(S,B) }
+function setPhase(S,B,f){ B.phase=f; if(B.aid0===0)B.aid0=B.aid; if(B.live){if(!B.A.sq)B.sup+=2;lineup(S,B)} plan(S,B) }
 
-// ---- 부대 배치 ---- 병력을 여섯 부대로 나누어 길목 셋(l: 북·가운데·남, 공성은 서·성문·동)과 줄 셋(r: 전열·중열·후열)에 하나씩 둔다
-const FORMS={ even:{name:'균형진',c:[[0,0],[1,0],[2,0],[0,1],[1,1],[2,1]]}, crane:{name:'학익진',c:[[0,0],[0,1],[0,2],[1,2],[2,0],[2,1]]}, wedge:{name:'어린진',c:[[1,0],[1,1],[1,2],[0,0],[2,0],[2,1]]}, north:{name:'왼 길목 집중',c:[[0,0],[0,1],[0,2],[1,0],[1,1],[2,0]]}, south:{name:'오른 길목 집중',c:[[2,0],[2,1],[2,2],[1,0],[1,1],[0,0]]} };
-const FIT={ field:{inf:[.1,0,-.1],arc:[-.15,.03,.12],cav:[.04,.02,-.05],nav:[.05,0,-.05]}, siegeA:{inf:[.1,0,-.08],arc:[-.12,.1,.08],cav:[-.08,0,.06],nav:[.06,0,-.05]}, siegeD:{inf:[.06,.04,-.04],arc:[.12,0,-.1],cav:[-.1,.05,.05],nav:[.04,.02,-.04]} };
-const dmode=(B,k)=>B.phase==='field'?'field':'siege'+k;
-function squads(B,k){ const c={};let T=0;for(const u of U){c[u]=B[k].t[u]+(k==='D'&&u==='inf'?B.aid:0);T+=c[u]} const L=U.filter(u=>c[u]>0),n={};for(const u of L)n[u]=1; for(let i=L.length;i<6&&L.length;i++){const u=L.reduce((a,b)=>c[b]/n[b]>c[a]/n[a]?b:a);n[u]++} const o=[];for(const u of L)for(let i=0;i<n[u];i++)o.push({u,q:1/n[u],l:0,r:0}); return o }
-const sqN=(B,k,s)=>Math.round((B[k].t[s.u]+(k==='D'&&s.u==='inf'?B.aid:0))*s.q);
-// 부대 하나가 그 자리에서 얻는 보정
-function fitOf(B,k,s,all){ const m=dmode(B,k); let v=FIT[m][s.u][s.r]; if(s.u==='cav'&&m==='field')v+=s.l===1?-.06:.09; if(s.u==='inf'&&s.l===1)v+=.03; if(s.u==='arc'&&m!=='siegeD'&&!all.some(o=>o.l===s.l&&o.r<s.r&&o.u!=='arc'))v-=.08; return v }
-const LANE=.07; // 길목 하나를 1.35배 이상으로 누르면 +7%, 눌리면 -7%
-function depEff(S,B,k,mine=B[k].dep,foe=B[k==='A'?'D':'A'].dep){ const o=k==='A'?'D':'A',w=(x,L)=>L.map(s=>sqN(B,x,s)*unitPow(S,x==='A'?B.att:B.def,s.u,B.ter)),a=w(k,mine),b=w(o,foe),T=sum(a)||1,fit=mine.map(s=>fitOf(B,k,s,mine)),lane=[0,1,2].map(l=>{const p=sum(mine.map((s,i)=>s.l===l?a[i]:0))/T,q=sum(foe.map((s,i)=>s.l===l?b[i]:0))/(sum(b)||1);return p>q*1.35?1:q>p*1.35?-1:0}); return{fit,lane,own:sum(fit.map((f,i)=>f*a[i]))/T,mul:Math.max(.6,1+sum(fit.map((f,i)=>f*a[i]))/T+sum(lane)*LANE)} }
-function arrange(B,k,form){ const L=B[k].dep=squads(B,k),c=FORMS[form].c; L.forEach((s,i)=>{[s.l,s.r]=c[i]}); const tot=()=>{let v=0;for(const s of L)v+=fitOf(B,k,s,L)*sqN(B,k,s);return v}; let best=tot(),go=true; while(go){go=false;for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){if(L[i].u===L[j].u)continue;const sw=()=>{const a=L[i],b=L[j];[a.l,b.l]=[b.l,a.l];[a.r,b.r]=[b.r,a.r]};sw();const v=tot();if(v>best+1e-6){best=v;go=true}else sw()}} B[k].form=form }
-const settle=(S,B)=>{ for(const k of['A','D'])B[k].dm=depEff(S,B,k).mul };
-function lineup(S,B){ for(const k of['A','D'])arrange(B,k,wp(S,{even:3,crane:2,wedge:2,north:1.5,south:1.5})); for(const k of['A','D'])for(const s of B[k].dep)s.seen=rnd(S)<insight(S,B,k==='A'?'D':'A')*.9; settle(S,B);B.redep=true } // seen: 상대가 정탐으로 알아챈 부대
-function place(S,B,k,i,l,r){ const L=B[k].dep,s=L[i],o=L.find(x=>x!==s&&x.l===l&&x.r===r); if(o){o.l=s.l;o.r=s.r} s.l=l;s.r=r;B[k].form=null;settle(S,B) }
-// ---- 전투 중 이동 ---- 한 합에 두 번, 이웃한 칸으로. 움직인 부대는 상대가 놓칠 수 있다
-const MOVES=2, near=(s,l,r)=>Math.abs(s.l-l)+Math.abs(s.r-r)===1;
-function moveSq(S,B,k,i,l,r){ const s=B[k].dep[i]; if(!s)return false; if(!B.redep){if(!(B.mv>0)||!near(s,l,r))return false;B.mv--} place(S,B,k,i,l,r); s.seen=rnd(S)<insight(S,B,k==='A'?'D':'A')*.9; return true }
-function shift(S,B,k){ const o=k==='A'?'D':'A',L=B[k].dep,foe=()=>B[o].dep.filter(s=>s.seen); for(let t=0;t<MOVES;t++){ if(rnd(S)>.7)break; let b=null,m0=depEff(S,B,k,L,foe()).mul+.012; L.forEach((s,i)=>{for(let l=0;l<3;l++)for(let r=0;r<3;r++)if(near(s,l,r)){const q=L.find(x=>x!==s&&x.l===l&&x.r===r),p=[s.l,s.r];if(q){q.l=p[0];q.r=p[1]}s.l=l;s.r=r;const m=depEff(S,B,k,L,foe()).mul;if(m>m0){m0=m;b=[i,l,r]}s.l=p[0];s.r=p[1];if(q){q.l=l;q.r=r}}}); if(!b)break; place(S,B,k,...b);const s=L[b[0]];s.seen=rnd(S)<insight(S,B,o)*.9; if(s.seen)B.msgs[B.msgs.length-1].m.push(`적 ${DATA.units[s.u].name}이(가) ${(B.phase==='field'?['북쪽','가운데','남쪽']:['서쪽','성문','동쪽'])[s.l]}(으)로 움직였다`) } }
+// ---- 전장 ---- 직접 지휘하는 전투(B.live)는 실제 땅을 옮긴 육각형 9x5칸에서 벌어진다. 칸 하나가 약 300m. 홀수 세로줄은 반 칸 내려간다.
+// x 0~5는 성 밖(공격군이 왼쪽), 6은 성벽(가운데 줄이 성문), 7~8은 성안. 다른 나라끼리의 전투는 칸 없이 계산한다
+const KF=1.32,KS=1.1; // 칸 전투의 피해를 칸 없는 전투와 맞추는 값
+const GW=9,GH=5,WX=6,RH=2.8,CW=RH*Math.sqrt(3)/2,UM=110; // RH, CW: 3D 장면에서 칸의 세로, 가로 간격, UM: 장면 단위 하나의 미터
+const UT={ inf:{sp:2,rg:1}, arc:{sp:2,rg:3}, cav:{sp:4,rg:1}, nav:{sp:4,rg:2} };
+const ut=(n,u)=>({name:DATA.units[u].name,df:1,at:1,...UT[u],...(DATA.nations[n]?.unit?.[u]||{})});
+const GROUND={ p:{name:'들'}, g:{name:'풀밭'}, d:{name:'맨땅'}, f:{name:'숲',desc:'화살 피해 -35%, 기병 공격 -35%, 가까이 오기 전에는 들키지 않는다'}, b:{name:'습지',desc:'공격 -15%, 받는 피해 +20%'}, s:{name:'여울',desc:'공격 -15%, 받는 피해 +20%'}, w:{name:'깊은 물',desc:'수군만 들어간다'}, i:{name:'얼어붙은 강',desc:'건널 수 있다. 공격 -10%'}, W:{name:'성벽',desc:'사거리 +1, 성벽이 높을수록 피해가 적다'}, G:{name:'성문',desc:'성벽과 같다'}, C:{name:'성안',desc:'예비대. 다음 달리기로 성벽에 오른다'} };
+const COST={ inf:{f:2,b:2,s:2}, arc:{f:2,b:2,s:2}, cav:{f:3,b:3,s:2,i:2}, nav:{p:2,g:2,d:2,f:3,b:1,s:1,w:1,i:2} };
+const cost=(u,c)=>c.c==='w'&&u!=='nav'?99:(COST[u][c.c]||1)+(c.s===2?(u==='cav'||u==='nav'?99:1):c.s===1&&(u==='cav'||u==='nav')?1:0);
+const landC={}; const atb=s=>{const b=atob(s),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a};
+function land(id){ // 성 둘레의 실제 땅. h(동,북): 높이(m), c(동,북): 땅 덮임. 좌표는 장면 단위
+  const a=typeof TERRAIN==='undefined'?null:TERRAIN[id]; if(!a)return null; if(landC[id])return landC[id]; const b=atb(a[4]),N=64,F=44,o=N*N*1.5,fs=650/UM;
+  const g=(of,n,lo,st,x,y)=>{x=clamp(x,0,n-1.001);y=clamp(y,0,n-1.001);const i=x|0,j=y|0,u=x-i,v=y-j,q=of+j*n+i;return lo+st*((b[q]*(1-u)+b[q+1]*u)*(1-v)+(b[q+n]*(1-u)+b[q+n+1]*u)*v)},t=(of,n,x,y)=>{const q=clamp(Math.round(y),0,n-1)*n+clamp(Math.round(x),0,n-1);return b[of+(q>>1)]>>(q&1?4:0)&15};
+  const nh=(e,n)=>g(0,N,a[0],a[1],e+31.5,31.5-n),fh=(e,n)=>g(o,F,a[2],a[3],e/fs+21.5,21.5-n/fs);
+  return landC[id]={ h:(e,n)=>{const d=Math.max(Math.abs(e),Math.abs(n));if(d<26)return nh(e,n);if(d>31)return fh(e,n);const k=(d-26)/5;return nh(e,n)*(1-k)+fh(e,n)*k}, c:(e,n)=>Math.max(Math.abs(e),Math.abs(n))<31.5?t(N*N,N,e+31.5,31.5-n):t(o+F*F,F,e/fs+21.5,21.5-n/fs) } }
+const castleR=id=>{const d=DATA.cities[id],cn=d.o==='wei'||d.o==='song',x=(5.2+5*clamp(d.pop/260,.15,1))*(d.terrain==='mountain'?.9:1);return{x,z:x*(cn?.82:.72)}}; // castle.js의 성 크기와 같다
+const cellAt=(x,y,rz)=>[(y-2+(x&1)/2)*RH,rz+2.3+(WX-1-x)*CW]; // 칸 → 장면 좌표(x,z). 성은 원점, +z가 공격해 오는 쪽
+const turnE=(o,x,z)=>[-o[1]*x+o[0]*z,o[0]*x+o[1]*z]; // 장면 좌표 → 동, 북
+const at=(B,x,y)=>B.f.c[y*GW+x], inG=(x,y)=>x>=0&&y>=0&&x<GW&&y<GH, dist=(a,b)=>{const q=a.x-b.x,s=a.y-(a.x>>1)-b.y+(b.x>>1);return Math.max(Math.abs(q),Math.abs(s),Math.abs(q+s))}, N6=x=>x&1?[[0,-1],[0,1],[-1,0],[1,0],[-1,1],[1,1]]:[[0,-1],[0,1],[-1,0],[1,0],[-1,-1],[1,-1]];
+function survey(L,o,rz,ice){ // 한 방향으로 펼친 전장
+  const c=[]; for(let y=0;y<GH;y++)for(let x=0;x<GW;x++){ if(x>=WX){c.push({c:x>WX?'C':y===2?'G':'W',s:0,h:0});continue} const[X,Z]=cellAt(x,y,rz),q={},hs=[]; let hm=0; for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){const[e,n]=turnE(o,X+i*.5,Z+j*.5),k=L.c(e,n),h=L.h(e,n);q[k]=(q[k]||0)+.04;hs.push(h);hm+=h/25} const r=Math.max(...hs)-Math.min(...hs);
+    const w=q[5]||0; let k=w>.5?(ice?'i':'w'):w>.2?(ice?'i':'s'):(q[6]||0)>.35?'b':(q[1]||0)>.48?'f':(q[4]||0)>.5?'d':(q[0]||0)+(q[2]||0)>.5?'g':'p'; c.push({c:k,s:k==='w'||k==='i'?0:r>85?2:r>34?1:0,h:Math.round(hm)}) } return c }
+function makeField(S,B){ const d=DATA.cities[B.to],a=DATA.cities[B.from],L=land(B.to),rz=castleR(B.to).z,ice=[12,1,2].includes(month(S))&&d.lat>=38.5&&d.terrain!=='coast'; let best=null; const b0=Math.atan2(a.lat-d.lat,(a.lon-d.lon)*.8);
+  if(L)for(let i=0;i<16;i++){ const t=i*Math.PI/8,o=[Math.cos(t),Math.sin(t)],c=survey(L,o,rz,ice),da=Math.abs(Math.atan2(Math.sin(t-b0),Math.cos(t-b0))),v=da*1.7+Math.max(0,9-c.filter((q,j)=>j%GW<WX&&('fbswi'.includes(q.c)||q.s)).length)*.28+.75*sum(c.map((q,j)=>j%GW>=WX?0:(q.c==='w'?1:q.s===2?.8:q.c==='b'?.3:0)*(j%GW===2||j%GW===3?.7:1))); if(!best||v<best.v)best={v,o,c} } // 쳐들어온 쪽에 가깝고 싸울 만한 방향
+  else{ best={o:[0,-1],c:[]}; const T={mountain:'ffgp',river:'ppgs',coast:'ppgp',steppe:'gggd',plain:'pppg'}[B.ter]; let h=7; for(const k of B.to)h=(h*31+k.charCodeAt(0))%9973; for(let y=0;y<GH;y++)for(let x=0;x<GW;x++){h=(h*171+11213)%53125;best.c.push(x>=WX?{c:x>WX?'C':y===2?'G':'W',s:0,h:0}:{c:T[h%4],s:B.ter==='mountain'&&h%3===0?1:0,h:h%40})} }
+  const c=best.c,ease=q=>{if(q.c==='w')q.c='s';if(q.s===2)q.s=1}; // 진을 칠 자리와 길은 반드시 있게 한다: 나루와 고갯길
+  for(const xs of[[0,1],[4,5]]){ const z=c.filter((q,j)=>xs.includes(j%GW)).sort((p,q)=>p.h-q.h); while(z.filter(q=>q.c!=='w'&&q.s<2).length<7)ease(z.find(q=>q.c==='w'||q.s===2)) }
+  { const D=Array(45).fill(1e9),P=[],Q=[]; for(let y=0;y<GH;y++)if(cost('cav',c[y*GW+1])<99){D[y*GW+1]=0;Q.push(y*GW+1)} while(Q.length){Q.sort((i,j)=>D[i]-D[j]);const i=Q.shift();for(const[u,v]of N6(i%GW)){const x=i%GW+u,y=(i/GW|0)+v,j=y*GW+x;if(!inG(x,y)||x>=WX)continue;const w=D[i]+(cost('cav',c[j])>=99?8:cost('cav',c[j]));if(w<D[j]){D[j]=w;P[j]=i;Q.push(j)}}} let e=[0,1,2,3,4].map(y=>y*GW+5).sort((i,j)=>D[i]-D[j])[0]; while(e!==undefined){if(cost('cav',c[e])>=99)ease(c[e]);e=P[e]} }
+  const g=Math.round(L?L.h(0,0):0),wh=sum(c.filter((q,j)=>j%GW===5).map(q=>q.h))/GH; for(const q of c)if('WGC'.includes(q.c))q.h=Math.round(Math.max(g,wh)+(q.c==='C'?0:30)); return{o:best.o,rz,c,real:!!L} }
+const cellName=q=>({0:'',1:q.c==='f'?'비탈진 ':'비탈진 ',2:'험한 '}[q.s])+GROUND[q.c].name;
+// ---- 부대 ----
+function squads(B,k){ const c={};for(const u of U)c[u]=B[k].t[u]+(k==='D'&&u==='inf'?B.aid:0); const L=U.filter(u=>c[u]>0),n={};for(const u of L)n[u]=1; for(let i=L.length;i<6&&L.length;i++){const u=L.reduce((a,b)=>c[b]/n[b]>c[a]/n[a]?b:a);n[u]++} const o=[];for(const u of L){let r=c[u];for(let i=0;i<n[u];i++){const q=i===n[u]-1?r:Math.round(c[u]/n[u]);r-=q;o.push({id:o.length,u,n:q,n0:q,x:0,y:0})}} return o }
+const live=(B,k)=>B[k].sq.filter(s=>s.n>0), oth=k=>k==='A'?'D':'A', natOf=(B,k)=>k==='A'?B.att:B.def, on=(B,x,y)=>[...B.A.sq,...B.D.sq].find(s=>s.n>0&&s.x===x&&s.y===y);
+const FORMS={ even:{name:'균형진',r:[1,1,1,1,1]}, crane:{name:'학익진',r:[2.4,1,0,1,2.4]}, wedge:{name:'어린진',r:[0,1.4,2.6,1.4,0]}, north:{name:'왼쪽 집중',r:[2.4,2.2,1,0,0]}, south:{name:'오른쪽 집중',r:[0,0,1,2.2,2.4]} };
+const zone=(B,k)=>B.phase==='field'?(k==='A'?[0,1]:[4,5]):k==='A'?[0,1,2]:[6,7,8];
+function arrange(S,B,k,form){ const L=B[k].sq,Z=zone(B,k),fr=k==='A'?Math.max(...Z):Math.min(...Z),R=FORMS[form].r,used=new Set; for(const s of L)s.x=-9; const sc=(u,x,y)=>{const c=at(B,x,y),f=x===fr,wall=x>=WX;let v=R[y];if(cost(u,c)>=99)return -99;if(wall)return v*.6+(u==='cav'?(f?-3:1):f?(u==='arc'?3:2.4):0)-(x===8?.5:0);v+=u==='arc'?(f?-1.4:1)+c.h/80:u==='inf'?(f?1.4:-.2):u==='cav'?(f?.6:0)+(y===0||y===4?1.2:0)-(cost(u,c)-1)*.7:(c.c==='w'||c.c==='s'?2:0);return v+(c.c==='f'&&u!=='cav'?.4:0)-(c.c==='b'||c.c==='s'&&u!=='nav'?1.2:0)};
+  for(const s of[...L].sort((a,b)=>'cianv'.indexOf(a.u[0])-'cianv'.indexOf(b.u[0]))){ if(s.n<=0)continue; let b=null,m=-1e9; for(const x of Z)for(let y=0;y<GH;y++){const j=y*GW+x;if(used.has(j))continue;const v=sc(s.u,x,y)-L.filter(o=>o.x===x&&o.y===y).length;if(v>m){m=v;b=[x,y,j]}} [s.x,s.y]=b;used.add(b[2]);s.px=s.x;s.py=s.y } B[k].form=form; look(S,B) }
+function look(S,B){ for(const k of['A','D'])for(const s of live(B,k))s.seen=!!s.sc||live(B,oth(k)).some(o=>dist(s,o)<=(at(B,s.x,s.y).c==='f'?1:3)) } // 보이는 부대: 정탐했거나 가까이 있다. 숲에서는 바로 옆에서만
+const scout=(S,B)=>{for(const k of['A','D'])for(const s of live(B,k))s.sc=rnd(S)<insight(S,B,oth(k))*(at(B,s.x,s.y).c==='f'?.25:.8)};
+function lineup(S,B){ // 국면이 열릴 때 부대를 세운다
+  B.f??=makeField(S,B); const first=!B.A.sq; if(first)for(const k of['A','D'])B[k].sq=squads(B,k);
+  B.free={A:first,D:true};B.moved={}; for(const k of['A','D'])if(B.free[k])arrange(S,B,k,wp(S,{even:3,crane:2,wedge:2,north:1.5,south:1.5})); for(const k of['A','D'])for(const s of B[k].sq){s.px=s.x;s.py=s.y} scout(S,B);look(S,B) }
+// 이번 합에 갈 수 있는 칸. 적과 맞닿은 부대는 한 칸만(기병은 두 칸), 적 옆에 이르면 멈춘다
+function reach(S,B,k,s){ const U1=ut(natOf(B,k),s.u),foes=live(B,oth(k)),ok=x=>k==='A'?x<WX:B.phase==='field'?x<WX:x>=WX,zoc=(x,y)=>foes.some(f=>f.seen&&(f.x<WX)===(x<WX)&&dist(f,{x,y})===1),D={[s.py*GW+s.px]:0},Q=[[s.px,s.py,0]],hold=zoc(s.px,s.py); const sp=hold?(s.u==='cav'?2:1):U1.sp;
+  while(Q.length){ Q.sort((a,b)=>a[2]-b[2]); const[x,y,d]=Q.shift(); if(d>D[y*GW+x]||d>0&&zoc(x,y))continue; for(const[u,v]of N6(x)){const X=x+u,Y=y+v,j=Y*GW+X;if(!inG(X,Y)||!ok(X))continue;const c=cost(s.u,at(B,X,Y));if(c>=99||foes.some(f=>f.n>0&&f.x===X&&f.y===Y))continue;const n=d+c;if((n<=sp||d===0)&&n<(D[j]??99)){D[j]=n;Q.push([X,Y,n])}} }
+  for(const o of live(B,k))if(o!==s)delete D[o.y*GW+o.x]; return D }
+function moveSq(S,B,k,i,x,y){ const s=B[k].sq[i]; if(!s||s.n<=0||!inG(x,y))return false;
+  if(B.free[k]){ if(!zone(B,k).includes(x)||cost(s.u,at(B,x,y))>=99)return false; const o=live(B,k).find(q=>q!==s&&q.x===x&&q.y===y); if(o){if(cost(o.u,at(B,s.x,s.y))>=99)return false;o.x=o.px=s.x;o.y=o.py=s.y} s.x=s.px=x;s.y=s.py=y;B[k].form=null }
+  else{ if(!(y*GW+x in reach(S,B,k,s)))return false; s.x=x;s.y=y } look(S,B); return true }
+// ---- 부딪치기 ----
+const rangeOf=(S,B,k,s,t)=>{const g=ut(natOf(B,k),s.u).rg;return g>1?g+(s.x===WX||t&&at(B,s.x,s.y).h-at(B,t.x,t.y).h>25?1:0):g};
+function hitMul(S,B,k,s,t,tac){ // 자리와 거리에 따른 위력. 0이면 닿지 않는다
+  const d=dist(s,t),r=rangeOf(S,B,k,s,t); if(d>r)return 0; const a=at(B,s.x,s.y),b=at(B,t.x,t.y),n=ut(natOf(B,k),s.u); let m=n.at/ut(natOf(B,oth(k)),t.u).df; const far=d>1;
+  if(b.c==='f')m*=far||s.u==='cav'?.65:.92; if(a.c==='f'&&s.u==='cav')m*=.75; if(a.c==='b'||a.c==='s'&&s.u!=='nav')m*=.85; if(a.c==='i')m*=.9; if((b.c==='b'||b.c==='s')&&t.u!=='nav')m*=1.2; if(b.s===2)m*=.9;
+  if(a.x!==b.x||1){const h=a.h-b.h;if(s.x<WX&&t.x<WX)m*=h>60?1.2:h>25?1.12:h<-60?.85:h<-25?.9:1} if(s.u==='arc'&&!far&&t.u!=='arc')m*=.6; if(s.u==='cav'&&tac==='charge'&&dist(s,{x:s.px,y:s.py})>=2)m*=1.2; if(t.x>WX)m*=.5; return m }
+const aims=(S,B,k,s,tac)=>live(B,oth(k)).map(t=>({t,m:hitMul(S,B,k,s,t,tac)})).filter(o=>o.m>0).sort((a,b)=>b.m*Math.min(1,b.t.n/s.n+.4)-a.m*Math.min(1,a.t.n/s.n+.4));
+const sw={A:{inf:1,arc:1,cav:.55,nav:.9},D:{inf:1.05,arc:1.2,cav:.6,nav:.9}};
+function squadPow(S,B,k){ const n=natOf(B,k),L=live(B,k),w=L.map(s=>s.n*unitPow(S,n,s.u,B.ter)*(B.phase==='siege'?sw[k][s.u]:1)),T=sum(w)||1,P=sidePow(S,B,k);const o={};L.forEach((s,i)=>o[s.id]=w[i]*P/T);return o }
+function rush(S,B,k){ // 돌격과 총공격: 닿는 적이 없는 부대는 남은 힘만큼 다가간다
+  for(const s of live(B,k)){ if(s.u==='arc'||aims(S,B,k,s).length||s.x!==s.px||s.y!==s.py)continue; const F=B.phase==='siege'?[0,1,2,3,4].map(y=>({x:WX,y})):live(B,oth(k)),R=reach(S,B,k,s),g=(x,y)=>Math.min(...F.map(f=>dist(f,{x,y})))+Math.abs(y-s.y)*.1; let b=null,m=g(s.x,s.y); for(const j in R){const x=j%GW,y=j/GW|0,v=g(x,y)+R[j]*.01;if(v<m-.2){m=v;b=[x,y]}} if(b)[s.x,s.y]=b } look(S,B) }
+function engage(S,B,k,tac,o2){ // 한 편의 부대마다 때릴 상대를 정한다. e: 싸움에 든 힘
+  const P=squadPow(S,B,k),hits=[]; let e=0; for(const s of live(B,k)){ let A=aims(S,B,k,s,tac),q=1; const melee=s.u==='inf'||s.u==='cav'||s.u==='nav';
+    if(B.phase==='field')q=TAC[tac].w[s.u]; else if(k==='A'){ if(tac==='assault'&&melee){ if(s.x!==WX-1)A=A.filter(a=>dist(s,a.t)>1); else if(!A.some(a=>dist(s,a.t)===1)){A=live(B,'D').map(t=>({t,m:1})).sort((a,b)=>dist(s,a.t)-dist(s,b.t));q=1.5}else q=1.25 } else if(tac==='surround'){if(!A.length)A=live(B,'D').map(t=>({t,m:.8})).sort((a,b)=>dist(s,a.t)-dist(s,b.t))} else if(melee)A=A.filter(a=>dist(s,a.t)>1) }
+    else{ if(tac==='sortie'){if(!A.length)A=live(B,'A').filter(t=>dist(s,t)<=5).map(t=>({t,m:.9})).sort((a,b)=>dist(s,a.t)-dist(s,b.t))} else q=1.15 }
+    if(!A.length)continue; const{t,m}=A[0],w=P[s.id]*q*m; e+=w; hits.push({k,i:s.id,j:t.id,w,x:s.x,y:s.y,tx:t.x,ty:t.y,u:s.u,far:dist(s,t)>1&&ut(natOf(B,k),s.u).rg>1}) } return{e,hits} }
+function wound(S,B,k,hits,q){ // q명의 피해를 맞은 부대에 나눈다
+  const T=sum(hits.map(h=>h.w)); if(!T||q<=0)return 0; const L={};for(const h of hits)L[h.j]=(L[h.j]||0)+h.w/T*q; let los=0,extra=0; for(const j in L){const s=B[k].sq[j],d=Math.min(s.n,Math.round(L[j]));s.n-=d;los+=d;extra+=L[j]-d;if(s.n<Math.max(20,s.n0*.1)){los+=s.n;s.n=0;B[k].mor-=3;(B.last0??=[]).push({k,i:s.id,u:s.u})}} const R=live(B,k),n=sum(R.map(s=>s.n)); if(extra>1&&n)for(const s of R){const d=Math.min(s.n,Math.round(extra*.35*s.n/n));s.n-=d;los+=d}
+  for(const u of U){const n=sum(live(B,k).filter(s=>s.u===u).map(s=>s.n));if(k==='D'&&u==='inf'){const o=B.D.t.inf+B.aid;B.D.t.inf=Math.round(n*(o?B.D.t.inf/o:1));B.aid=n-B.D.t.inf}else B[k].t[u]=n} return los }
+// 부대마다 가장 나은 칸으로 옮긴다(상대편과 부관이 쓴다)
+function aiMove(S,B,k,tac){ B.moved[k]=1; const o=oth(k),att=k==='A',sg=B.phase==='siege'; for(const s of live(B,k).sort((a,b)=>UT[b.u].sp-UT[a.u].sp)){ const F=live(B,o).filter(f=>f.seen),R=reach(S,B,k,s),x0=s.x,y0=s.y; let b=[x0,y0],m=-1e9; for(const j in{...R,[y0*GW+x0]:0}){ s.x=j%GW;s.y=j/GW|0; const A=F.map(t=>hitMul(S,B,k,s,t,'charge')).sort((p,q)=>q-p),c=at(B,s.x,s.y); let v=(A[0]||0)*1.6+(A[1]||0)*.1+rnd(S)*.08;
+      if(!sg){ v-=sum(F.map(f=>{const d=dist(f,s),r=UT[f.u].rg;return(d<=r?.22:d<=r+UT[f.u].sp?.05:0)*(s.u==='arc'&&d===1?2.5:1)}))*(c.c==='f'?.6:1); if(!A[0])v-=(att?.3:.16)*Math.min(9,...F.map(f=>dist(f,s)),...(F.length?[]:[Math.abs(5-s.x)])); if(c.c==='b'||c.c==='s'&&s.u!=='nav')v-=.25; if(c.c==='f')v+=.12 }
+      else if(att)v+=s.u==='arc'?-Math.abs(s.x-4)*.35:-Math.abs(s.x-(s.u==='cav'?4:5))*.5; else{const near=live(B,'A').filter(f=>Math.abs(f.y-s.y)<=1&&f.x>2).length;v+=s.x===WX?(s.u==='cav'?-1:1.2+near*.5+(s.y===2?.2:0)):0} if(v>m){m=v;b=[s.x,s.y]} } [s.x,s.y]=b; look(S,B) } }
 const wantField=(S,B)=>{ B.phase='field'; const r=sidePow(S,B,'D')/Math.max(1,sidePow(S,B,'A')); B.phase=null; return r>1.15-(B.wall<35?.3:0)&&rnd(S)<.75 };
 function plan(S,B){ // 두 편의 다음 전술을 미리 정한다. 화면은 상대 것을 7할 확률로 바르게 알려 준다
   const f=k=>{ const o={}; for(const t in TAC)o[t]=Math.pow(wpow(S,B,k,t),2.2)+1; return wp(S,o) };
@@ -250,45 +314,44 @@ const canSp=(S,B,k)=>{ const n=k==='A'?B.att:B.def; return !!n&&B[k].sp&&(N[n].s
 function hurt(B,k,q){ const s=B[k],T=total(s.t)+(k==='D'?B.aid:0); if(T<=0)return 0; const f=clamp(q/T,0,1); for(const u of U)s.t[u]=Math.round(s.t[u]*(1-f)); if(k==='D')B.aid=Math.round(B.aid*(1-f)); return Math.round(q>T?T:q) }
 function step(S,B,at,dt,aS=false,dS=false){ // 한 합
   if(at==='retreat')return finish(S,B,'d','공격군이 물러났다');
-  const ph=B.phase; B.redep=false; let am=1,dm=1; const m=[], sa=aS&&canSp(S,B,'A')?N[B.att].special:null, sd=dS&&canSp(S,B,'D')?N[B.def].special:null;
+  const ph=B.phase; if(B.live){for(const k of['A','D'])if(!B.moved[k]&&natOf(B,k)!==S.me)aiMove(S,B,k);B.free={};B.last0=[];if(at==='charge'||at==='assault')rush(S,B,'A');if(dt==='charge')rush(S,B,'D')} let ha=null,hd=null,am=1,dm=1; const m=[], sa=aS&&canSp(S,B,'A')?N[B.att].special:null, sd=dS&&canSp(S,B,'D')?N[B.def].special:null;
   const act=(s,k,t)=>{ B[k].sp=false; const o=k==='A'?'D':'A'; let mul=1; if(!s.tac||s.tac===t||B.phase==='siege')mul=s.mul; if(s.morale)B[o].mor-=s.morale; if(s.selfMorale)B[k].mor=Math.min(100,B[k].mor+s.selfMorale); if(s.loot)B.loot+=k==='A'?s.loot:0; m.push(`${N[k==='A'?B.att:B.def].name}의 ${s.name}!`); return mul };
   if(sa)am*=act(sa,'A',at); if(sd)dm*=act(sd,'D',dt);
   const r=()=>.88+rnd(S)*.24; let da,dd,res=0;
   if(B.phase==='field'){
     if(TAC[at].beats===dt){am*=1.35;dm*=.8;res=1}else if(TAC[dt].beats===at){dm*=1.35;am*=.8;res=-1}
     if(res<0&&sa?.safe){am/=.8;dm/=1.35;res=0} if(res>0&&sd?.safe){dm/=.8;am/=1.35;res=0}
-    dd=wpow(S,B,'A',at)*.085*am*r(); da=wpow(S,B,'D',dt)*.085*dm*r();
+    if(B.live){ha=engage(S,B,'A',at);hd=engage(S,B,'D',dt)} dd=(ha?ha.e*KF:wpow(S,B,'A',at))*.085*am*r(); da=(hd?hd.e*KF:wpow(S,B,'D',dt))*.085*dm*r();
     m.unshift(`${TAC[at].name} 대 ${TAC[dt].name}: ${res>0?'공격군이 상성에서 앞섰다':res<0?'방어군이 상성에서 앞섰다':'팽팽하다'}`);
   } else {
-    const pa=sidePow(S,B,'A'),pd=sidePow(S,B,'D'),wf=1+B.wall/75*B.wm,sg=M(S,B.att,'siege'); dd=0;da=0;
+    let pa=sidePow(S,B,'A'),pd=sidePow(S,B,'D'),nr=1; const qa=pa,qd=pd; if(B.live){ha=engage(S,B,'A',at);hd=engage(S,B,'D',dt);pa=ha.e*KS;pd=hd.e*KS;const P=squadPow(S,B,'A');nr=clamp(sum(live(B,'A').filter(s=>s.x>=3).map(s=>P[s.id]))/Math.max(1,qa)*1.5,0,1)} const wf=1+B.wall/75*B.wm,sg=M(S,B.att,'siege'); dd=0;da=0;
     if(at==='assault'){dd=pa*.12/wf*sg;da=pd*.1*(1+B.wall/200)}
-    if(at==='engine'){const w=Math.min(B.wall,(11+7*clamp(pa/Math.max(pd,1)-1,0,2))*sg*am*(dt==='repair'?.35:dt==='sortie'?.4:1));B.wall-=w;dd=pa*.025/Math.sqrt(wf);da=pd*.05;m.push(`성벽 -${Math.round(w)}`)}
-    if(at==='surround'){dd=pa*.012;da=pd*.022;B.D.mor-=7;B.sup-=.7}
+    if(at==='engine'){const w=Math.min(B.wall,(11+7*clamp(qa/Math.max(qd,1)-1,0,2))*nr*sg*am*(dt==='repair'?.35:dt==='sortie'?.4:1));B.wall-=w;dd=pa*.025/Math.sqrt(wf);da=pd*.05;m.push(`성벽 -${Math.round(w)}`)}
+    if(at==='surround'){dd=pa*.012;da=pd*.022;B.D.mor-=7*nr;B.sup-=.7}
     if(dt==='shoot'){da*=at==='assault'?1.3:1.1;if(at==='assault')res=-1}
     if(dt==='repair'){B.wall=Math.min(B.wall0,B.wall+5);da*=.6;if(at==='engine')res=-1}
     if(dt==='sortie'){ if(at==='assault'){dd*=1.5;da*=.75;res=1}else{da+=pd*.07;dd+=pa*.03;res=-1} }
     dd*=am*r();da*=dm*r();
     m.unshift(`${SA[at].name} 대 ${SD[dt].name}: ${res>0?'공격군이 허를 찔렀다':res<0?'방어군이 잘 막았다':'맞부딪쳤다'}`);
   }
-  const T0a=total(B.A.t),T0d=total(B.D.t)+B.aid, la=hurt(B,'A',da),ld=hurt(B,'D',dd);
+  const T0a=total(B.A.t),T0d=total(B.D.t)+B.aid, la=hd?wound(S,B,'A',hd.hits,da):hurt(B,'A',da),ld=ha?wound(S,B,'D',ha.hits,dd):hurt(B,'D',dd);
   B.A.mor=clamp(B.A.mor-la/Math.max(1,T0a)*115-(res<0?6:0)+(res>0?4:0),0,100); B.D.mor=clamp(B.D.mor-ld/Math.max(1,T0d)*115-(res>0?6:0)+(res<0?4:0),0,100);
   B.sup-=1; if(B.sup<=0){B.A.mor-=13;m.push('공격군의 군량이 바닥났다')}
-  B.last={la,ld,res}; m.push(`손실: 공격 ${la.toLocaleString()} · 방어 ${ld.toLocaleString()}`); B.msgs.push({r:B.round,m}); B.round++;
+  B.last={la,ld,res,hits:ha?[...ha.hits,...hd.hits]:null}; if(B.last0?.length)m.push(B.last0.map(q=>`${natOf(B,q.k)?N[natOf(B,q.k)].name:'토착 세력'} ${ut(natOf(B,q.k),q.u).name} 부대가 흩어졌다`).join(', ')); m.push(`손실: 공격 ${la.toLocaleString()} · 방어 ${ld.toLocaleString()}`); B.msgs.push({r:B.round,m}); B.round++;
   const At=total(B.A.t),Dt=total(B.D.t)+B.aid,A0=total(B.A.t0),D0=total(B.D.t0)+B.aid0;
   if(B.A.mor<28||At<A0*.18)return finish(S,B,'d','공격군이 무너졌다');
-  if(B.phase==='field'){ if(B.D.mor<32||Dt<D0*.2||B.round>6){ B.phase='siege'; B.D.mor=clamp(B.D.mor+18,40,80); B.A.dm=B.D.dm=1; B.msgs.push({r:B.round,m:['방어군이 성 안으로 물러났다. 공성전이 시작된다']}); if(Dt<D0*.12)return finish(S,B,'a','성이 떨어졌다') } }
+  if(B.phase==='field'){ if(B.D.mor<32||Dt<D0*.2||B.round>(B.live?10:6)){ B.phase='siege'; B.D.mor=clamp(B.D.mor+18,40,80); B.msgs.push({r:B.round,m:['방어군이 성 안으로 물러났다. 공성전이 시작된다']}); if(Dt<D0*.12)return finish(S,B,'a','성이 떨어졌다') } }
   else if(B.D.mor<24||Dt<D0*.1||Dt<150)return finish(S,B,'a','성이 떨어졌다');
-  if(B.round>22)return finish(S,B,'d','공격군이 지쳐 물러났다');
-  if(B.phase!==ph)lineup(S,B);
-  else if(B.live){B.mv=MOVES;for(const k of['A','D'])if((k==='A'?B.att:B.def)!==S.me)shift(S,B,k)}
+  if(B.round>(B.live?28:22))return finish(S,B,'d','공격군이 지쳐 물러났다');
+  if(B.live){ if(B.phase!==ph)lineup(S,B); else{B.moved={};for(const k of['A','D'])for(const s of B[k].sq){s.px=s.x;s.py=s.y} scout(S,B);look(S,B);for(const k of['A','D'])if(natOf(B,k)!==S.me)aiMove(S,B,k)} }
   plan(S,B) }
 function finish(S,B,win,why){ B.over={win,why}; }
 const aiSp=(S,B,k)=>canSp(S,B,k)&&(B.round>=2||B[k].mor<60)&&rnd(S)<.45;
 function autoStep(S,B,side){ // side의 전술은 자동. 없으면 둘 다
-  if(!B.phase)setPhase(S,B,wantField(S,B)?'field':'siege'); if(B.duel&&B.phase==='field'&&rnd(S)<.2){const p=duelP(S,B,'A');if(p>.62)duel(S,B,'A');else if(p<.38)duel(S,B,'D');if(B.over)return} step(S,B,B.plan.a,B.plan.d,aiSp(S,B,'A'),aiSp(S,B,'D')) }
+  if(!B.phase)setPhase(S,B,wantField(S,B)?'field':'siege'); if(B.live)for(const k of['A','D'])if(!B.moved[k])aiMove(S,B,k); if(B.duel&&B.phase==='field'&&rnd(S)<.2){const p=duelP(S,B,'A');if(p>.62)duel(S,B,'A');else if(p<.38)duel(S,B,'D');if(B.over)return} step(S,B,B.plan.a,B.plan.d,aiSp(S,B,'A'),aiSp(S,B,'D')) }
 function autoBattle(S,B){ while(!B.over)autoStep(S,B); return B }
 function winProb(S,o,n=30){ const s={...S,rng:(S.rng^0x5bd1e995)|0}; let w=0; for(let i=0;i<n;i++)if(autoBattle(s,makeBattle(s,o)).over.win==='a')w++; return w/n }
-function startAttack(S,o){ const A=S.cities[o.from]; A.did.atk=1; const w=take(S,o.att,'lead',true); o={...o,lead:w.id,t:{...o.t}}; for(const u of U){o.t[u]=Math.min(o.t[u]||0,A.t[u]-A.fresh[u]);A.t[u]-=o.t[u]} return makeBattle(S,o) }
+function startAttack(S,o){ const A=S.cities[o.from]; A.did.atk=1; const w=take(S,o.att,'lead',true); o={...o,lead:w.id,t:{...o.t}}; if(o.sea){fit(S,o.from,o.t);o.ships=shipNeed(o.t);A.ships-=o.ships} for(const u of U){o.t[u]=Math.min(o.t[u]||0,A.t[u]-A.fresh[u]);A.t[u]-=o.t[u]} return makeBattle(S,o) }
 function applyBattle(S,B){ // 결과를 나라에 반영
   for(const[i,d]of B.hurt)if(i)S.off[i].hurt=Math.max(S.off[i].hurt,S.turn+d); const lose=B[B.over.win==='a'?'D':'A'].off; if(lose&&/무너|떨어/.test(B.over.why)&&rnd(S)<.3)S.off[lose].hurt=Math.max(S.off[lose].hurt,S.turn+3); if(B[B.over.win==='a'?'A':'D'].off)S.off[B[B.over.win==='a'?'A':'D'].off].xp+=3;
   const c=S.cities[B.to],nm=DATA.cities[B.to].name,an=N[B.att].name,dn=B.def?N[B.def].name:nm+' 토착 세력',lossA=total(B.A.t0)-total(B.A.t),lossD=total(B.D.t0)-total(B.D.t); let loot=B.loot;
@@ -298,12 +361,12 @@ function applyBattle(S,B){ // 결과를 나라에 반영
     const back=B.def?adj[B.to].map(e=>e.to).filter(i=>S.cities[i].o===B.def).sort((x,y)=>S.cities[y].wall-S.cities[x].wall)[0]:null;
     if(back)for(const u of U){const q=Math.round(B.D.t[u]*.55);S.cities[back].t[u]+=q}
     loot+=c.pop*.45*(.4+c.comm/100)*(N[B.att].mods.loot||1); if(B.def)loot=Math.min(loot,S.nations[B.def].gold*.6+60);
-    c.o=B.att; for(const u of U){c.t[u]=Math.round(B.A.t[u]*.97);c.fresh[u]=c.t[u]} c.order=B.def?32:40; c.pop*=.94; c.rec=99999;c.did={};c.train=B.A.tr;if(lose&&!/0$/.test(lose)&&rnd(S)<.12&&B.def){S.off[lose].n=B.att;S.off[lose].done=1;log(S,`${offName(lose)}이(가) 사로잡혀 ${an}을(를) 섬기게 되었다.`,'big',[B.att,B.def])}
+    if(isPort(B.to))c.ships=Math.round(ships(S,B.to)*.5+(B.ships||0)*.9); c.o=B.att; for(const u of U){c.t[u]=Math.round(B.A.t[u]*.97);c.fresh[u]=c.t[u]} c.order=B.def?32:40; c.pop*=.94; c.rec=99999;c.did={};c.train=B.A.tr;if(lose&&!/0$/.test(lose)&&rnd(S)<.12&&B.def){S.off[lose].n=B.att;S.off[lose].done=1;log(S,`${offName(lose)}이(가) 사로잡혀 ${an}을(를) 섬기게 되었다.`,'big',[B.att,B.def])}
     for(const k of['agri','comm','craft','cul'])c[k]=Math.max(4,c[k]*.9);
     log(S,`${an}이(가) ${dn}의 ${nm}을(를) 점령했다.`,'war',[B.att,B.def]);
     if(B.def){const p=pact(S,B.att,B.def);p.took=p.took||{};p.took[B.att]=(p.took[B.att]||0)+1}
     if(B.def)checkDead(S,B.def,B.att);
-  } else { const f=S.cities[B.from]; const keep=B.over.why.includes('무너')?.7:.92; if(f.o===B.att)for(const u of U){const q=Math.round(B.A.t[u]*keep);f.t[u]+=q;f.fresh[u]+=q} for(const u of U)c.t[u]=B.D.t[u];
+  } else { const f=S.cities[B.from]; const keep=B.over.why.includes('무너')?.7:.92; if(f.o===B.att&&B.ships)f.ships=ships(S,B.from)+Math.round(B.ships*(keep<.8?.6:.85)); if(f.o===B.att)for(const u of U){const q=Math.round(B.A.t[u]*keep);f.t[u]+=q;f.fresh[u]+=q} for(const u of U)c.t[u]=B.D.t[u];
     log(S,`${dn}이(가) ${nm}에서 ${an}의 공격을 막아 냈다.`,'war',[B.att,B.def]) }
   loot=Math.round(loot); S.nations[B.att].gold+=loot; if(B.def)S.nations[B.def].gold=Math.max(0,S.nations[B.def].gold-loot);
   if(B.def)addRel(S,B.att,B.def,-6);
@@ -384,9 +447,11 @@ function* aiTurn(S,n){ const a=S.nations[n]; yield* campaign(S,n); let o=own(S,n
   // 선전포고
   if(!enemies(S,n).some(m=>nb.has(m))&&S.turn>9&&rnd(S)<.025*AMB[n]*(S.level==='hard'?1.3:S.level==='easy'?.7:1)){
     const c=[...nb].filter(m=>rnd(S)<(isMe(S,m)?Math.min(1,{easy:.15,normal:.3,hard:.8}[S.level]+greed(S)*.1):.12)&&!pact(S,n,m).ally&&!truce(S,n,m)&&rel(S,n,m)<12&&might(S,n)/might(S,m)>(rel(S,n,m)<-45?.75:1.05)).sort((x,y)=>rel(S,n,x)-rel(S,n,y))[0]; if(c){ if(c===S.me)yield{type:'news',title:'선전포고',text:`${N[n].name}이(가) 전쟁을 선포했습니다. 국경의 성을 살피십시오.`,n}; yield* declare(S,n,c) } }
+  // 배: 바다 건너에 남의 성이 있는 항구마다 형편껏 짓는다
+  for(const i of o)if(a.gold>140&&a.iron>20&&S.cities[i].craft>=15&&isPort(i)&&ships(S,i)+(S.cities[i].yard||0)<Math.min(90,total(S.cities[i].t)/LOAD+10)&&adj[i].some(e=>e.sea&&S.cities[e.to].o!==n)){const q=Math.min(12,shipMax(S,i)),k=shipCost(S,n);a.gold-=q*k.gold;a.iron-=q*k.iron;S.cities[i].yard=q}
   // 공격
   let hits=0; const maxHit=now.length&&rnd(S)<.8?2:rnd(S)<.36?(o.length>12?2:1):0, foes=new Set(enemies(S,n));
-  const cand=[]; for(const i of maxHit?o:[])for(const e of adj[i]){ const d=S.cities[e.to].o; if(S.cities[i].did.atk||d===n||(d&&!foes.has(d))||rnd(S)>drift(S,n,e.to))continue; const av=avail(S,i),t={}; for(const u of U)t[u]=Math.floor(av[u]*.85/100)*100; if(total(t)<1500||e.sea&&!N[n].mods.sea&&total(t)<4000)continue; cand.push({from:i,to:e.to,sea:e.sea,t,r:power(S,n,t,DATA.cities[e.to].terrain)*(N[n].mods.attack||1)*surge(S,n,e.to)*(e.sea&&!N[n].mods.sea?.8:1)/Math.max(1,quickPow(S,e.to))+(N[n].goal.own.includes(e.to)?.2:0)}) }
+  const cand=[]; for(const i of maxHit?o:[])for(const e of adj[i]){ const d=S.cities[e.to].o; if(S.cities[i].did.atk||d===n||(d&&!foes.has(d))||rnd(S)>drift(S,n,e.to))continue; const av=avail(S,i),t={}; for(const u of U)t[u]=Math.floor(av[u]*.85/100)*100; if(e.sea)fit(S,i,t); if(total(t)<1500||e.sea&&!N[n].mods.sea&&total(t)<4000)continue; cand.push({from:i,to:e.to,sea:e.sea,t,r:power(S,n,t,DATA.cities[e.to].terrain)*(N[n].mods.attack||1)*surge(S,n,e.to)*(e.sea&&!N[n].mods.sea?.8:1)/Math.max(1,quickPow(S,e.to))+(N[n].goal.own.includes(e.to)?.2:0)}) }
   cand.sort((x,y)=>y.r-x.r);
   for(const c of cand.slice(0,4)){ if(hits>=maxHit||a.cmd<1||(c.r<.75&&surge(S,n,c.to)<=1.2)||a.grain<total(c.t)*.008)break; if(rnd(S)>.7)continue; const o2={att:n,from:c.from,to:c.to,sea:c.sea,t:c.t}; if(S.cities[c.from].o!==n||S.cities[c.to].o===n||winProb(S,o2,8)<(surge(S,n,c.to)>1.2?.5:.75))continue;
     hits++; const B=startAttack(S,o2); if(B.def===S.me)yield{type:'battle',B};else autoBattle(S,B); applyBattle(S,B); if(S.over)return }
@@ -444,6 +509,6 @@ function effect(S,n,f){ const a=S.nations[n]; for(const k of['gold','grain','iro
 function goal(S,n){ const g=N[n].goal,l=[]; for(const i of g.own)l.push([DATA.cities[i].name,S.cities[i].o===n]); if(g.cities)l.push([`성 ${own(S,n).length}/${g.cities}`,own(S,n).length>=g.cities]); if(g.trades)l.push([`교역국 ${partners(S,n).length}/${g.trades}`,partners(S,n).length>=g.trades]); if(g.gold)l.push([`금 ${S.nations[n].gold}/${g.gold}`,S.nations[n].gold>=g.gold]); return{list:l,done:l.every(x=>x[1])} }
 const score=(S,n)=>Math.round(own(S,n).length*20+sum(own(S,n).map(i=>S.cities[i].pop))/8+culture(S,n)*6+army(S,n)/1500+partners(S,n).length*25);
 
-return{groups,polOf,polPlan,polRun,polAll,moveSq,near,MOVES,FORMS,LANE,squads,sqN,depEff,arrange:(S,B,k,f)=>{arrange(B,k,f);settle(S,B)},place,camps,due,mi,troopCap,tr,tLv,tv,capOf,cityPow,wallMul,josa,setWho,active,free,best,take,stat,offName,offInfo,tour,search,study,insight,duelP,duel,customs,eff,WK,sowP,migrate,month,GRAIN,maxAide,count,N,NI,CI,U,SEASON,LAST,TAC,SA,SD,ACT,adj,clamp,sum,rnd,key,year,season,dateText,pact,rel,own,total,army,alive,has,newGame,M,culture,cultureLv,admin,crisis,grainRate,marketMax,market,capital,opened,prod,using,partners,capacity,sellPrice,buyPrice,offers,sell,buy,autoSell,cityIncome,budget,workCost,workGain,work,unitCost,recruitMax,recruit,reformCost,reformList,reform,avail,move,aidFor,makeBattle,setPhase,wantField,canSp,step,autoStep,autoBattle,aiSp,winProb,startAttack,applyBattle,might,atWar,enemies,truce,can,chance,doAct,agree,declare,aiHome,endTurn,effect,goal,score,sidePow};
+return{isPort,ships,shipNeed,shipCost,shipMax,shipyard,LOAD,YARD,fit,groups,polOf,polPlan,polRun,polAll,moveSq,FORMS,GROUND,GW,GH,WX,CW,RH,UM,dist,ut,cost,land,castleR,cellAt,turnE,cellName,zone,reach,openField:(S,B)=>B.f??=makeField(S,B),aims,hitMul,rangeOf,live,on,look,at,arrange,aiMove,camps,due,mi,troopCap,tr,tLv,tv,capOf,cityPow,wallMul,josa,setWho,active,free,best,take,stat,offName,offInfo,tour,search,study,insight,duelP,duel,customs,eff,WK,sowP,migrate,month,GRAIN,maxAide,count,N,NI,CI,U,SEASON,LAST,TAC,SA,SD,ACT,adj,clamp,sum,rnd,key,year,season,dateText,pact,rel,own,total,army,alive,has,newGame,M,culture,cultureLv,admin,crisis,grainRate,marketMax,market,capital,opened,prod,using,partners,capacity,sellPrice,buyPrice,offers,sell,buy,autoSell,cityIncome,budget,workCost,workGain,work,unitCost,recruitMax,recruit,reformCost,reformList,reform,avail,move,aidFor,makeBattle,setPhase,wantField,canSp,step,autoStep,autoBattle,aiSp,winProb,startAttack,applyBattle,might,atWar,enemies,truce,can,chance,doAct,agree,declare,aiHome,endTurn,effect,goal,score,sidePow};
 })();
 if (typeof module!=='undefined') module.exports=G;

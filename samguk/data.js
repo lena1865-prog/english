@@ -197,6 +197,9 @@ front:sugok haseulla yongseong hoehwang gye biyeol gimun sanggyu kumaso
 holy:jolbon nanggeo hi
 settle:chaek okjeo mulgil silwi emishi pagun`;
 for (const l of TR.split('\n')) { const [k,v]=l.split(':'); for (const i of v.split(' ')) DATA.cities[i].trait=k; }
+// 나라마다 다른 병종. sp 이동력, rg 사거리, df 버티는 힘, at 위력
+for (const [n,u] of Object.entries({ gog:{cav:{name:'개마무사',sp:3,df:1.25}}, bae:{nav:{name:'수군',sp:5}}, sil:{inf:{name:'보병',df:1.08}}, gay:{inf:{name:'판갑 보병',df:1.15}}, wae:{nav:{name:'수군',at:1.12}}, wei:{cav:{name:'철기',df:1.12}}, song:{arc:{name:'강노병',rg:4}}, rou:{cav:{name:'궁기병',sp:5,rg:2,at:.9}} })) DATA.nations[n].unit = u;
+
 // 내정 묶음: 권역(가까운 성끼리)과 특성 계열
 DATA.regions = {}; for (const l of `요동:yodong ansi sinseong ogol bisa
 압록강:gungnae jolbon
@@ -227,7 +230,7 @@ DATA.regions = {}; for (const l of `요동:yodong ansi sinseong ogol bisa
 막북:gahan yaknak yeonyeon nanggeo daetaek
 막남:daemak geoyeon`.split('\n')) { const [k,v]=l.split(':'); DATA.regions[k]=v.split(' '); }
 DATA.kinds = { '농업 고을':['grain','settle'], '상업 고을':['port','silk'], '공업 고을':['mine','artisan'], '문화 고을':['royal','scholar','holy'], '군사 고을':['horse','naval','fort','front'] };
-DATA.policies = { trait:['특성 육성','성마다 제 특성에 맞는 분야를 키운다'], bal:['고르게','성마다 가장 뒤처진 분야를 키운다'], agri:['농업','군량 수입'], comm:['상업','금 수입'], craft:['공업','철과 교역품'], cul:['문화','문화와 명품'], order:['민심','반란을 막고 수입을 지킨다'], def:['방비','성벽을 고치고 군사를 훈련한다'], rec:['징병','성마다 모자란 병과를 뽑는다'], none:['쉬기','아무 일도 하지 않는다'] };
+DATA.policies = { trait:['특성 육성','성마다 제 특성에 맞는 분야를 키운다'], bal:['고르게','성마다 가장 뒤처진 분야를 키운다'], agri:['농업','군량 수입'], comm:['상업','금 수입'], craft:['공업','철과 교역품'], cul:['문화','문화와 명품'], order:['민심','반란을 막고 수입을 지킨다'], def:['방비','성벽을 고치고 군사를 훈련한다'], rec:['징병','성마다 모자란 병과를 뽑는다'], ship:['조선','항구마다 배를 짓는다. 공업 25 이상'], none:['쉬기','아무 일도 하지 않는다'] };
 
 // 분야별 적성: 특성 분야는 S, 나머지는 440년 값에 따라 A·B·C. 성장 속도와 한계가 달라진다
 DATA.grade = { S:{ mul:1.6, max:100 }, A:{ mul:1.15, max:88 }, B:{ mul:.8, max:72 }, C:{ mul:.5, max:58 } };
