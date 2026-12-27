@@ -44,7 +44,7 @@ label{font-size:15px;color:var(--sub);margin-top:12px}select,input{display:block
 </style></head><body><div id="app"></div><script>
 {
 const KEY='daily-english-admin',REPO='https://api.github.com/repos/lena1865-prog/english-log/contents/',app=document.getElementById('app');
-const WL=[['e4','초등 4학년'],['m1','중학교 1학년'],['m3','중학교 3학년'],['h2','고등학교 2학년'],['h3','고등학교 3학년']],GL=[['g1','기초 (중1~2)'],['g2','중급 (중2~3)'],['g3','고등']];
+const WL=[['e4','초등 4학년'],['m1','중학교 1학년'],['m3','중학교 3학년'],['h2','고등학교 2학년'],['h3','고등학교 3학년'],['s1','수능']],GL=[['g0','초등'],['g1','기초 (중1~2)'],['g2','중급 (중2~3)'],['g3','고등'],['g4','수능']];
 const wn=k=>WL.find(x=>x[0]===k)?.[1]||'테스트 전',gn=k=>GL.find(x=>x[0]===k)?.[1]||'테스트 전';
 const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch{return{}}};
 const A=Object.assign({pin:'',key:'',people:{},recs:{},fb:{},draft:{},at:'',msg:''},load());A.msg='';
@@ -111,13 +111,13 @@ function home(){
 }
 function one(){
   const id=cur,p=who(id),r=rec(id),l=lv(id),f=A.fb[id],q=reqOf(id),sel=(k,o,v,t)=>`<label>${t}<select id="${k}">${v?'':'<option value="">테스트 전</option>'}${o.map(([a,b])=>`<option value="${a}" ${a===v?'selected':''}>${b}</option>`).join('')}</select></label>`;
-  const w=r.wrong.filter(k=>k.startsWith('w:')).map(k=>k.slice(2)),g=r.wrong.filter(k=>k.startsWith('g:')).length;
+  const w=r.wrong.filter(k=>k.startsWith('w:')).map(k=>k.slice(2)),cnt=p=>r.wrong.filter(k=>k.startsWith(p)).length,etc=[['g:','문법'],['r:','독해'],['l:','듣기']].filter(([p])=>cnt(p)).map(([p,n])=>n+' '+cnt(p)+'개').join(', ');
   return`<header class="top" style="background:${color(p.color)}"><div class="hd" style="margin:auto"><h1>${esc(p.name)}</h1><button class="back" data-do="home">목록으로</button></div></header><main>
   <h2>수준</h2>${q?`<div class="ex"><p><b>수준 변경을 부탁했어요</b></p><p>${esc(q.day)} 테스트 결과: 단어 ${wn(q.word)}, 문법 ${gn(q.grammar)}</p><button class="lite" data-lv="${esc(q.word)},${esc(q.grammar)}">이 수준으로 바꾸기</button></div>`:''}${f&&(f.wordLevel||f.grammarLevel)&&((f.wordLevel||l.wl)!==l.wl||(f.grammarLevel||l.gl)!==l.gl)?`<div class="ex"><p><b>Claude의 추천</b></p><p>단어 ${wn(f.wordLevel||l.wl)}, 문법 ${gn(f.grammarLevel||l.gl)}</p><button class="lite" data-lv="${esc(f.wordLevel||l.wl)},${esc(f.grammarLevel||l.gl)}">추천대로 바꾸기</button></div>`:''}
   <div class="two">${sel('wl',WL,l.wl,'단어')}${sel('gl',GL,l.gl,'문법')}</div>${l.wait?`<p><span class="pill">${l.wait}</span></p>`:''}<p class="s">바꾼 뒤 목록 화면에서 주고받기를 누르면 보내져요.</p>
   <h2>진도</h2>${r.none?'<p>아직 받은 기록이 없어요.</p>':row('마친 수업',r.n+'일')+row('연속 학습',streak(r.days)+'일')+row('기록을 보낸 때',esc(new Date(r.sentAt).toLocaleString('ko-KR',{month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})))+(r.dev>1?row('사용한 기기',r.dev+'대'):'')}
-  ${r.hist.length?`<h2>날짜별 정답률</h2>${r.hist.slice(0,14).map(h=>row(esc(h.day)+(h.review?' 복습':''),acc(h))).join('')}<p class="s">처음 풀었을 때 맞힌 비율이에요.</p>`:''}
-  ${r.wrong.length?`<h2>다시 볼 문제</h2><div class="chips">${w.map(x=>`<span>${esc(x)}</span>`).join('')}</div>${g?`<p>문법 문제 ${g}개</p>`:''}`:''}
+  ${r.hist.length?`<h2>날짜별 정답률</h2>${r.hist.slice(0,14).map(h=>row(esc(h.day)+(h.review?' 복습':'')+(h.skipped?` <span class="s">듣기 ${+h.skipped}개 건너뜀</span>`:''),acc(h))).join('')}<p class="s">처음 풀었을 때 맞힌 비율이에요.</p>`:''}
+  ${r.wrong.length?`<h2>다시 볼 문제</h2><div class="chips">${w.map(x=>`<span>${esc(x)}</span>`).join('')}</div>${etc?`<p>${etc}</p>`:''}`:''}
   ${f?`<h2>Claude의 점검 <span class="s">${esc(f.date)}</span></h2><div class="ex"><p>${esc(f.message)}</p></div>${arr(f.fixes).map(x=>`<div class="ex"><p>${esc(x.en)}</p><p><b>${esc(x.fixed)}</b></p><p class="s">${esc(x.why)}</p></div>`).join('')}`:''}
   ${r.notes.length?`<h2>영작과 일기</h2>${r.notes.slice(0,30).map(n=>`<div class="ex"><p class="s">${esc(n.day)}${n.ko?' · '+esc(n.ko):' · 한 줄 일기'}</p><p>${esc(n.en)}</p></div>`).join('')}`:''}
   <h2>이름과 삭제</h2><p class="no" role="alert">${esc(say)}</p><form id="rf"><input id="rn" maxlength="10" value="${esc(p.name)}" aria-label="이름"><button class="lite">이름 바꾸기</button></form>${del?`<div class="ex"><p><b>${esc(p.name)}을(를) 학습 앱에서 지울까요?</b></p><p class="s">보내면 학습자 휴대폰의 진도와 단어장이 지워지고 되돌릴 수 없어요. 저장소로 이미 보낸 기록은 남아요.</p><button class="lite" data-do="delyes">네, 지우기</button><button class="lite" data-do="delno">취소</button></div>`:'<button class="lite" data-do="del">이 사람 지우기</button>'}</main>`;
