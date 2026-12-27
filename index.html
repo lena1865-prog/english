@@ -68,7 +68,7 @@ const go=t=>{tab=t;draw();scrollTo(0,0)};
 // 주고받기는 Wi-Fi에서만. 아이폰은 연결 종류를 알려 주지 않아(null) 사람이 확인하고 눌러야 합니다.
 const wifi=()=>{const t=navigator.connection?.type;return t==='wifi'||t==='ethernet'?true:t==='cellular'?false:null};
 const REPO='https://api.github.com/repos/lena1865-prog/english-log/contents/';
-let busy=false,ask=false;
+let busy=false,ask=false,del='';
 const b64=t=>{let o='';for(const c of new TextEncoder().encode(t))o+=String.fromCharCode(c);return btoa(o)};
 const gh=(path,o={})=>fetch(REPO+path,{cache:'no-store',...o,headers:{Authorization:'Bearer '+G.key,Accept:o.raw?'application/vnd.github.raw+json':'application/vnd.github+json'}});
 const fail=r=>{throw new Error(r.status===401||r.status===403||r.status===404?'key':'net')};
@@ -179,7 +179,7 @@ function test(){
 }
 function admin(){
   const sel=(id,k,opts,v,l)=>`<label>${l}<select id="${k}-${id}" data-lv="${id}">${v?'':'<option value="">테스트 전</option>'}${opts.map(([a,b])=>`<option value="${a}" ${a===v?'selected':''}>${b}</option>`).join('')}</select></label>`;
-  return head('관리자 메뉴')+`<main>${Object.entries(G.users).map(([id,u])=>`<h2>${esc(u.name)}</h2>${row('마친 수업',u.n+'일')}${row('연속 학습',streak(u)+'일')}${row('다시 볼 문제',Object.keys(u.wrong).length+'개')}<div class="two">${sel(id,'wl',WL,u.wl,'단어 수준')}${sel(id,'gl',GL,u.gl,'문법 수준')}</div>`).join('')}<p id="saved" class="ok" role="status"></p><h2>Claude에게 기록 보내기</h2><p class="s">${G.key?'연결 키가 저장되어 있어요.':'GitHub에서 만든 연결 키를 붙여 넣으세요.'} 키는 이 휴대폰에만 저장돼요.</p><form id="kf"><input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="연결 키" placeholder="github_pat_…"><button class="go b">연결 키 저장</button></form>${G.key?'<button class="lite" data-do="delkey">연결 키 지우기</button>':''}<h2>비밀번호</h2><button class="lite" data-do="newpin">비밀번호 바꾸기</button><button class="go b" data-do="who">나가기</button></main>`;
+  return head('관리자 메뉴')+`<main>${Object.entries(G.users).map(([id,u])=>`<h2>${esc(u.name)}</h2>${row('마친 수업',u.n+'일')}${row('연속 학습',streak(u)+'일')}${row('다시 볼 문제',Object.keys(u.wrong).length+'개')}<div class="two">${sel(id,'wl',WL,u.wl,'단어 수준')}${sel(id,'gl',GL,u.gl,'문법 수준')}</div>${id.startsWith('x-')?(del===id?`<div class="ex"><p><b>${esc(u.name)}의 기록을 모두 지울까요?</b></p><p class="s">이 휴대폰에서 지우면 되돌릴 수 없어요.</p><button class="lite" data-del="${id}" data-yes="1">네, 지우기</button><button class="lite" data-del="">취소</button></div>`:`<button class="lite" data-del="${id}">${esc(u.name)} 지우기</button>`):''}`).join('')}<p id="saved" class="ok" role="status"></p><h2>사람 추가</h2><form id="af"><input id="newname" maxlength="10" autocomplete="off" aria-label="새로운 사람 이름" placeholder="이름이나 별명"><button class="go b">추가하기</button></form><h2>Claude에게 기록 보내기</h2><p class="s">${G.key?'연결 키가 저장되어 있어요.':'GitHub에서 만든 연결 키를 붙여 넣으세요.'} 키는 이 휴대폰에만 저장돼요.</p><form id="kf"><input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="연결 키" placeholder="github_pat_…"><button class="go b">연결 키 저장</button></form>${G.key?'<button class="lite" data-do="delkey">연결 키 지우기</button>':''}<h2>비밀번호</h2><button class="lite" data-do="newpin">비밀번호 바꾸기</button><button class="go b" data-do="who">나가기</button></main>`;
 }
 function pinView(){
   return head(pin.set?'관리자 비밀번호 만들기':'관리자 비밀번호')+`<main><p class="q">${esc(pin.why)}</p><p class="s">${pin.set?'숫자 4자리를 정해 주세요. 잊으면 찾을 수 없으니 꼭 적어 두세요.':'숫자 4자리를 입력하세요.'}</p><form id="pf"><input id="pin" aria-label="관리자 비밀번호 4자리" type="${pin.set?'text':'password'}" inputmode="numeric" maxlength="4" autocomplete="off"><p class="no" role="alert">${esc(pin.err)}</p><button class="go b">확인</button></form><button class="lite" data-do="pinback">취소</button></main>`;
@@ -228,6 +228,7 @@ const act={
 app.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.say)return talk(d.say);if(d.tab)return go(d.tab);
+  if(d.del!==undefined){if(d.yes){delete G.users[d.del];if(G.cur===d.del){G.cur='';S=null}save();del=''}else del=d.del;return draw()}
   if(d.user){G.cur=d.user;S=G.users[d.user];save();return go('today')}
   if(d.tp!==undefined)return testPick(S.test.qs[S.test.i]?.o[d.tp]);
   if(d.pick!==undefined){const R=S.run,x=R.steps[R.i];if(R.pick!==undefined)return;R.pick=x.o[d.pick];
@@ -237,6 +238,10 @@ app.addEventListener('click',e=>{
   act[d.do]?.();
 });
 app.addEventListener('submit',e=>{e.preventDefault();
+  if(e.target.id==='af'){const n=document.getElementById('newname').value.trim();if(!n)return;const say=t=>document.getElementById('saved').textContent=t;
+    if(Object.values(G.users).some(u=>u.name===n))return say('같은 이름이 이미 있어요. 다른 이름을 써 주세요.');
+    const C=['#7a3e00','#5b2a9d','#006272','#8a1c1c','#3d5a00','#444b5d'],k=Object.keys(G.users).length;
+    G.users['x-'+Math.random().toString(36).slice(2,8)]=person(n,C[(k-3+C.length)%C.length]);save();draw();return say(n+'을(를) 추가했어요. 나가서 이름을 고르고 수준 테스트를 하세요.')}
   if(e.target.id==='kf'){const k=document.getElementById('key').value.trim();if(!k)return;G.key=k;save();draw();document.getElementById('saved').textContent='연결 키를 저장했어요.';return}
   const v=document.getElementById('pin').value;
   if(!/^\d{4}$/.test(v))pin.err='숫자 4자리로 입력해 주세요.';
